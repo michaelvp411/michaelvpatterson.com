@@ -1,0 +1,81 @@
+# PRD: michaelvpatterson.com
+
+Status: Phase 0 approved 2026-12-29. Sources: interview (2026-12-29), `media/2027Michael Patterson Resume.docx`, getjoybeam.com, joybeam.ai, the talk's YouTube page.
+
+## Problem
+
+Michael Patterson has no personal site. A stranger who hears his name (after the talk, on LinkedIn, from a Joybeam page) has nowhere to learn in one place who he is and what he has built, and nothing that makes him memorable.
+
+## Audience and action
+
+- **Audience:** everyone, written for a stranger who has never heard of him.
+- **The one action:** connect on socials. LinkedIn is the primary button (assumed, see open questions); GitHub and `mike@mikevp.xyz` are secondary.
+
+## Success criteria
+
+1. Within 10 seconds, without interacting, a visitor can read his name, a one-line description, and see the talk and Joybeam. This text is plain HTML over the scene, never only inside the 3D.
+2. A visitor can describe the site the next day ("the dark trade show hall with one booth still lit").
+3. The plain site stands alone: all content reachable with no WebGL, no JavaScript, reduced motion, on a phone, and by search engines.
+4. Budgets: plain page under 200 KB; 3D scene under 8 MB before interactive; 60 fps on a normal laptop.
+5. Every fact on the site traces to a source Michael supplied. Anything missing shows as a visible TODO.
+
+## Concept
+
+A trade show floor after closing time: a dark, open hall with one demo booth still lit. Open hall and fixed camera, not an enclosed room or a desk. Mood is quiet, warm booth light against the dark, dry humor. The dark, single-spotlight look is an aesthetic only; stand-up comedy is not mentioned anywhere.
+
+| Object | Content | Priority |
+|---|---|---|
+| Booth screen | Plays what the visitor picks. Default: the talk | Core |
+| Badges on a hook | Past jobs | Core |
+| Counter display | Joybeam | Core |
+| Swag boxes | Ventures | Cuttable |
+| Stage in the background | Second way into the talk | Cuttable |
+
+## Content in scope
+
+**Talk.** "The Lethal Trifecta Is Already on Your Laptops", AI Engineer World's Fair, https://youtu.be/abw_m-DRi1k. No view count is shown. The ten MP4s in `media/` are clips of this talk and may play on the booth screen. How coding agents that read private data, take in untrusted content and reach the internet create an exfiltration risk on developer machines.
+
+**Past jobs (badges).** Titles and years from the résumé.
+
+| Employer | Title | Years |
+|---|---|---|
+| Coder | Staff Solutions Engineer | 2025–2026 |
+| Drata | Partner Solutions Engineer | 2023–2024 |
+| Deque | Solutions Engineering Manager | 2022–2023 |
+| Okta | Sales Engineer | 2020–2022 |
+| Bank of America | DevOps Engineer | 2018–2020 |
+
+Awards that may be shown: SE of the Year 2025 (Coder), President's Club (Okta), built Deque's sales engineering department, created Drata's first product certification program.
+
+**Ventures (swag boxes).** Start with two; more are added later.
+
+- **Joybeam.** Draft, needs approval: "A small AI desk companion that listens to the room and reacts with memes and GIFs. No prompts." Links: getjoybeam.com (the device, pre-order beta), joybeam.ai (free browser version).
+- **Trading bot.** Filler for now: shown as a visible TODO card with no details.
+
+**Links.** linkedin.com/in/morevalueplz, github.com/michaelvp411, getjoybeam.com, joybeam.ai, mike@mikevp.xyz.
+
+## Non-goals
+
+- No copy of felixrieseberg.com: not its room, desk, TV, tapes, code or assets.
+- No blog, CMS, newsletter, analytics or contact form in this build.
+- No stand-up content.
+- No current employer, location, personal email, phone number, revenue, deal sizes, quotas or customer names.
+- No real company logos, and no photos showing other people, until Michael approves each one.
+- No push, deploy, purchase or DNS change without asking.
+
+## Open questions
+
+1. **Coder.** The résumé ends Coder in 10/2026, so it is treated as a past job and gets a badge. Not yet confirmed.
+2. **Primary social.** LinkedIn assumed. Any others (X, YouTube, Bluesky)?
+3. **Joybeam on the counter.** Reactions must be assets Michael owns or that are drawn for the site. Does Joybeam have its own reaction art to use?
+4. **Other talks.** The résumé lists KubeCon 2025, HumanX and agentic AI meetups. Left off until confirmed.
+5. **Earlier career.** The résumé says 13 years but starts in 12/2018. Anything before Bank of America to show?
+6. **Photos.** Which may be used: the headshot, the caricature?
+7. **Branding.** Use the More Value Please brand, or let the booth set its own look?
+8. **Education and languages.** Left off until confirmed.
+
+## Resolved
+
+- Trading bot is filler for now. No other ventures are listed yet.
+- No talk view count.
+- The MP4s are clips of the talk.
