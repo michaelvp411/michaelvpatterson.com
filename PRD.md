@@ -28,8 +28,7 @@ A trade show floor after closing time: a dark, open hall with one demo booth sti
 | Booth screen | Plays what the visitor picks. Default: the talk | Core |
 | Badges on a hook | Past jobs | Core |
 | Counter display | Joybeam | Core |
-| Swag boxes | Ventures | Cuttable |
-| Stage in the background | Second way into the talk | Cuttable |
+| Joybeam boxes on the floor | Ventures, led by Joybeam | Core |
 
 ## Content in scope
 
@@ -76,6 +75,8 @@ Awards that may be shown: SE of the Year 2025 (Coder), President's Club (Okta), 
 
 ## Resolved
 
+- 2026-12-29: no stage and no lit hall. The booth stands alone in darkness; the opening shot is wide from the aisle and the camera zooms in to the booth.
+- 2026-12-29: the cardboard swag stack is replaced by Joybeam mailer boxes, textured from the packaging dielines Michael supplied in `media/`.
 - Trading bot is filler for now. No other ventures are listed yet.
 - No talk view count.
 - The MP4s are clips of the talk.
