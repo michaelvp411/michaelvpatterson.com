@@ -1,6 +1,6 @@
 # PRD: michaelvpatterson.com
 
-Status: all four phases built 2026-12-29. Not yet hosted. Sources: interview (2026-12-29), `media/2027Michael Patterson Resume.docx`, getjoybeam.com, joybeam.ai, the talk's YouTube page.
+Status: all four phases built 2026-12-29. Hosting: GitHub Pages, set up in the repo; Pages and DNS still to be switched on by Michael. Sources: interview (2026-12-29), `media/2027Michael Patterson Resume.docx`, getjoybeam.com, joybeam.ai, the talk's YouTube page.
 
 ## Problem
 

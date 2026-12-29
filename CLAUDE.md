@@ -61,3 +61,8 @@ Personal site for Michael Patterson. Concept, scope and open questions are in `P
 - Every pickable object also has a real button in the HUD list, which is how keyboard and screen-reader users reach it. Add a button whenever you add a pickable.
 - `?fps` shows a frame counter in the corner.
 - Cameras in `src/scene/main.ts` (`SHOTS`) must match `CAMS` in `blender/booth.py`, and the poster image must be re-rendered if either changes.
+
+## Hosting
+
+- GitHub Pages, built by `.github/workflows/deploy.yml` on every push to `main`. `public/CNAME` sets the domain. DNS stays at GoDaddy.
+- So a push to `main` is a deploy. Ask Michael before pushing, as before.
