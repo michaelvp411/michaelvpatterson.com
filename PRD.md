@@ -51,7 +51,7 @@ Awards that may be shown: SE of the Year 2025 (Coder), President's Club (Okta), 
 - **Joybeam.** Draft, needs approval: "A small AI desk companion that listens to the room and reacts with memes and GIFs. No prompts." Links: getjoybeam.com (the device, pre-order beta), joybeam.ai (free browser version).
 - **Trading bot.** Filler for now: shown as a visible TODO card with no details.
 
-**Links.** linkedin.com/in/morevalueplz, github.com/michaelvp411, getjoybeam.com, joybeam.ai, mike@mikevp.xyz.
+**Links.** linkedin.com/in/morevalueplz, github.com/michaelvp411, x.com/morevalueplease, instagram.com/morevalueplz, getjoybeam.com, joybeam.ai, mike@mikevp.xyz.
 
 ## Non-goals
 

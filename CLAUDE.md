@@ -39,3 +39,20 @@ Personal site for Michael Patterson. Concept, scope and open questions are in `P
 
 - Use only assets Michael owns, CC0 assets, or ones made for this project. Log every asset in `CREDITS.md` with source and licence.
 - `media/` is Michael's raw source material (résumé, photos, talk videos). Never commit it: keep it in `.gitignore`. Copy an approved, resized file into the site's own assets folder when it is cleared for use.
+
+## Commands
+
+- `npm run dev` / `npm run build` / `npm run preview`: the site. `preview` serves `dist/` on port 4173.
+- `node scripts/shots.mjs`: plain-page screenshots at desktop and phone sizes into `.shots/`.
+- `node scripts/scene-shots.mjs`: drives the 3D booth (load, zoom, badge click, back) and screenshots each state.
+- Blender runs from WSL as the Windows program. Pass scripts as Windows paths: `blender.exe -b --factory-startup -P "$(wslpath -w blender/bake.py)"`.
+  - `blender/booth.py`: builds the scene and renders the stills into `blender/out/`.
+  - `blender/bake.py`: bakes lighting into three textures and writes `public/scene/booth.glb`. Add `-- --quick` for a fast test.
+  - `blender/clip.py`: cuts the talk clip for the booth screen into `public/media/talk-clip.mp4`.
+
+## How the 3D fits together
+
+- `src/boot.ts` decides who gets 3D: WebGL 2, a window at least 900 px wide, no reduced-motion preference, no data saver. Everyone else gets the plain page with nothing extra downloaded. `?plain` and `?booth` switch by hand.
+- The booth is unlit in the browser. All light is baked into the textures in Blender with the same AgX look as the stills. Lettering is real geometry in a flat colour.
+- One mesh per group in the GLB: `static`, `badge_0` to `badge_4` (same order as `content.jobs`), `boxes`, `floor`, `booth_screen`.
+- Cameras in `src/scene/main.ts` (`SHOTS`) must match `CAMS` in `blender/booth.py`, and the poster image must be re-rendered if either changes.

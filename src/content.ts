@@ -113,6 +113,8 @@ export const content = {
   links: [
     { label: "LinkedIn", handle: "in/morevalueplz", url: "https://www.linkedin.com/in/morevalueplz" },
     { label: "GitHub", handle: "michaelvp411", url: "https://github.com/michaelvp411" },
+    { label: "X", handle: "@morevalueplease", url: "https://x.com/morevalueplease" },
+    { label: "Instagram", handle: "@morevalueplz", url: "https://www.instagram.com/morevalueplz/" },
     { label: "Email", handle: "mike@mikevp.xyz", url: "mailto:mike@mikevp.xyz" },
   ] satisfies Link[] as Link[],
 };

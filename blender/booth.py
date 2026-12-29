@@ -23,6 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
 random.seed(7)
 
+# Every object is tagged with the group it belongs to; bake.py exports one mesh per group.
+GROUP = ["static"]
+
 WARM = (1.0, 0.62, 0.30)
 COOL = (0.55, 0.72, 1.0)
 
@@ -74,6 +77,7 @@ def box(name, size, loc, material, rot=(0, 0, 0), bevel=0.004):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
     o = bpy.context.object
     o.name = name
+    o["group"] = GROUP[0]
     o.scale = size
     bpy.ops.object.transform_apply(scale=True)
     if bevel and min(size) > bevel * 3:
@@ -87,6 +91,7 @@ def cyl(name, radius, depth, loc, material, rot=(0, 0, 0), verts=32):
     bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=depth, location=loc, rotation=rot, vertices=verts)
     o = bpy.context.object
     o.name = name
+    o["group"] = GROUP[0]
     bpy.ops.object.shade_auto_smooth()
     o.data.materials.append(material)
     return o
@@ -96,6 +101,7 @@ def text(name, body, size, loc, material, align="CENTER", rot=(math.radians(90),
     bpy.ops.object.text_add(location=loc, rotation=rot)
     o = bpy.context.object
     o.name = name
+    o["group"] = GROUP[0]
     o.data.body = body
     o.data.size = size
     o.data.align_x = align
@@ -128,16 +134,20 @@ def quad(name, verts, uv, material, parent):
     me.materials.append(material)
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
+    o["group"] = GROUP[0]
     o.parent = parent
     return o
 
 
-# Joybeam mailer box, from the packaging dielines in media/. UV rectangles are (u0, v0, u1, v1).
+# Joybeam mailer box, from the packaging dielines in media/: black outside with the logo on
+# the lid, the colourful artwork inside. UV rectangles are (u0, v0, u1, v1).
 BOX_W, BOX_D, BOX_H = 0.42, 0.42, 0.13
 UV_LID = (0.2685, 0.5525, 0.7161, 0.8891)
 UV_FRONT = (0.2685, 0.4490, 0.7161, 0.5525)
 UV_SIDE = (0.2797, 0.1611, 0.6993, 0.2582)
-UV_INSIDE_LID = (0.2778, 0.4971, 0.7236, 0.8267)
+UV_BASE = (0.2685, 0.2201, 0.7161, 0.4945)
+UV_LOGO_LID = (0.2778, 0.4971, 0.7236, 0.8267)  # on the black dieline
+UV_BLACK = (0.05, 0.05, 0.1, 0.1)  # a plain patch of the black dieline
 
 
 def mailer(name, loc, rot, mats, lid_open=None):
@@ -153,23 +163,23 @@ def mailer(name, loc, rot, mats, lid_open=None):
         ("left", [V((-w, d, 0)), V((-w, -d, 0)), V((-w, -d, h)), V((-w, d, h))], UV_SIDE),
     ]
     for wall, vs, uv in walls:
-        quad(f"{name}_{wall}", vs, uv, mats["out"], root)
+        quad(f"{name}_{wall}", vs, UV_BLACK, mats["black"], root)
     top = [V((-w, -d, h)), V((w, -d, h)), V((w, d, h)), V((-w, d, h))]
     if lid_open is None:
-        quad(f"{name}_lid", top, UV_LID, mats["out"], root)
+        quad(f"{name}_lid", top, UV_LOGO_LID, mats["black"], root)
     else:
-        for wall, vs, _ in walls:  # black inside faces, 2 mm in
+        for wall, vs, uv in walls:  # artwork on the inside faces, 2 mm in
             n = (vs[1] - vs[0]).cross(vs[3] - vs[0]).normalized()
             quad(f"{name}_{wall}_in", [vs[1] - n * 0.002, vs[0] - n * 0.002, vs[3] - n * 0.002, vs[2] - n * 0.002],
-                 (0.05, 0.05, 0.1, 0.1), mats["in"], root)
-        quad(f"{name}_floor", [v - V((0, 0, h - 0.003)) for v in top], (0.05, 0.05, 0.1, 0.1), mats["in"], root)
+                 uv, mats["art"], root)
+        quad(f"{name}_floor", [v - V((0, 0, h - 0.003)) for v in top], UV_BASE, mats["art"], root)
         a = math.radians(lid_open)
         far = V((0, -math.cos(a), math.sin(a))) * BOX_D
         h0, h1 = V((-w, d, h)), V((w, d, h))
         f0, f1 = h0 + far, h1 + far
-        quad(f"{name}_lid", [f0, f1, h1, h0], UV_LID, mats["out"], root)
+        quad(f"{name}_lid", [f0, f1, h1, h0], UV_LOGO_LID, mats["black"], root)
         n = (h1 - h0).cross(f0 - h0).normalized() * 0.002
-        quad(f"{name}_lid_in", [h0 + n, h1 + n, f1 + n, f0 + n], UV_INSIDE_LID, mats["in"], root)
+        quad(f"{name}_lid_in", [h0 + n, h1 + n, f1 + n, f0 + n], UV_LID, mats["art"], root)
     root.location, root.rotation_euler = loc, rot
     return root
 
@@ -225,6 +235,7 @@ def build():
     lanyards = [mat(f"lanyard{i}", c, rough=0.8) for i, c in enumerate(
         [(0.75, 0.1, 0.08), (0.08, 0.3, 0.7), (0.1, 0.5, 0.25), (0.8, 0.5, 0.05), (0.4, 0.12, 0.55)])]
 
+    GROUP[0] = "hall"
     # hall shell (no ceiling: a faint sky stands in for house lights on standby)
     box("floor", (140, 140, 0.1), (0, 10, -0.05), M["floor"], bevel=0)
     box("far_wall", (140, 0.3, 14), (0, 48, 7), M["hall"], bevel=0)
@@ -233,6 +244,7 @@ def build():
     for x in (-30, -16, 14, 30):
         box("exit_sign", (0.8, 0.05, 0.28), (x, 47.8, 3.2), M["exit"], bevel=0)
 
+    GROUP[0] = "static"
     # ----- the booth -----
     box("carpet", (3, 3, 0.03), (0, 0, 0.015), M["carpet"], bevel=0.008)
     for i in (-1, 0, 1):
@@ -249,11 +261,13 @@ def build():
 
     # screen on the back wall, right of centre, showing the talk
     box("screen_body", (1.3, 0.05, 0.78), (0.72, 1.45, 1.35), M["ink"], bevel=0.008)
+    GROUP[0] = "screen_glow"
     box("screen", (1.22, 0.01, 0.70), (0.72, 1.422, 1.35), M["screen"], bevel=0)
     text("screen_kicker", "AI ENGINEER WORLD'S FAIR", 0.036, (0.21, 1.414, 1.58), M["amber"], align="LEFT")
     for i, line in enumerate(["THE LETHAL TRIFECTA", "IS ALREADY ON", "YOUR LAPTOPS"]):
         text("screen_text", line, 0.085, (0.21, 1.414, 1.44 - i * 0.115), M["glyph"], align="LEFT")
     box("screen_bar", (0.5, 0.004, 0.012), (0.46, 1.414, 1.09), M["amber"], bevel=0)
+    GROUP[0] = "static"
 
     # badge rail, left of centre: one peg and one badge per past job
     box("rail", (0.9, 0.02, 0.03), (-0.85, 1.47, 1.76), M["metal"], bevel=0.003)
@@ -261,7 +275,9 @@ def build():
         x = -0.85 + (i - 2) * 0.19
         drop = 0.26 + random.uniform(0.0, 0.16)
         z = 1.76 - drop - 0.085
+        GROUP[0] = "static"
         cyl("peg", 0.007, 0.07, (x, 1.44, 1.76), M["metal"], rot=(math.radians(90), 0, 0))
+        GROUP[0] = f"badge_{i}"
         for dx in (-0.012, 0.012):  # the lanyard is a loop: two straps
             box("lanyard", (0.012, 0.003, drop), (x + dx, 1.425 + dx * 0.2, 1.76 - drop / 2), lanyards[i], bevel=0)
         box("badge_clip", (0.03, 0.006, 0.02), (x, 1.422, 1.76 - drop), M["metal"], bevel=0.002)
@@ -272,6 +288,7 @@ def build():
         text("badge_title", title, 0.0062, (x, 1.4165, z - 0.03), M["ink"])
         text("badge_years", years, 0.0085, (x, 1.4165, z - 0.055), M["ink"])
 
+    GROUP[0] = "static"
     # counter, front right
     box("counter", (1.3, 0.5, 0.92), (0.75, -0.95, 0.54), M["laminate"], bevel=0.006)
     box("counter_kick", (1.26, 0.46, 0.08), (0.75, -0.95, 0.07), M["ink"], bevel=0)
@@ -297,24 +314,27 @@ def build():
     cyl("stool_ring", 0.13, 0.012, (0.85, -0.25, 0.3), M["metal"])
     cyl("stool_base", 0.2, 0.02, (0.85, -0.25, 0.04), M["metal"])
 
+    GROUP[0] = "boxes"
     # leftover Joybeam boxes, front left: a stack, one propped up to show its lid, one open
     media = os.path.join(HERE, "..", "media")
-    jb = {"out": imgmat("joybeam_box", os.path.join(media, "15bf66013356b65f44ca9ce3856956d5.jpg"), rough=0.45),
-          "in": imgmat("joybeam_box_inside", os.path.join(media, "1ab359bca03828aa964c6d0157e4a11b.jpg"), rough=0.6)}
+    jb = {"art": imgmat("joybeam_box_art", os.path.join(media, "15bf66013356b65f44ca9ce3856956d5.jpg"), rough=0.45),
+          "black": imgmat("joybeam_box_black", os.path.join(media, "1ab359bca03828aa964c6d0157e4a11b.jpg"), rough=0.5)}
     fz = 0.031
     for i, rz in enumerate((0.12, -0.2, 0.33, 0.05, -0.28)):
         mailer(f"jb_stack{i}", (-1.08 + 0.012 * (i % 3), -0.2, fz + i * (BOX_H + 0.001)), (0, 0, rz), jb)
-    for i, rz in enumerate((-0.4, -0.15)):
-        mailer(f"jb_stack_b{i}", (-0.55, -0.38, fz + i * (BOX_H + 0.001)), (0, 0, rz), jb)
+    mailer("jb_stack_b0", (-0.55, -0.38, fz), (0, 0, -0.4), jb)
+    mailer("jb_stack_b1", (-0.55, -0.38, fz + BOX_H + 0.001), (0, 0, -0.15), jb, lid_open=96)
     lean = math.radians(66)
     mailer("jb_propped", (-1.0, -0.86, fz + BOX_D / 2 * math.sin(lean)), (lean, 0, -0.5), jb)
     mailer("jb_open", (-0.28, -1.08, fz), (0, 0, 0.35), jb, lid_open=108)
 
+    GROUP[0] = "static"
     # arm lamps reaching out from the top rail (the light sources are added in light())
     for x in (-0.8, 0.8):
         cyl("arm", 0.01, 0.72, (x, 1.17, 2.63), M["blackmetal"], rot=(math.radians(68), 0, 0))
         cyl("lamp_head", 0.045, 0.1, (x, 0.83, 2.75), M["blackmetal"], rot=(math.radians(-50), 0, 0))
 
+    GROUP[0] = "hall"
     # ----- the dark hall -----
     def neighbour(x, y, facing):
         box("n_wall", (3, 0.05, 2.5), (x, y, 1.25), M["drape"], bevel=0)
@@ -447,4 +467,5 @@ def main():
         render(name, samples, scale)
 
 
-main()
+if __name__ == "__main__":
+    main()
