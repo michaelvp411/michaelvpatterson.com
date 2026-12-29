@@ -1,0 +1,100 @@
+/* Dark hall, one warm light. System fonts only: no font downloads. */
+:root {
+  --hall: #0b0a09;
+  --floor: #151311;
+  --line: #2b2622;
+  --text: #efe6d8;
+  --dim: #a89c8c;
+  --lamp: #ffb454;
+  --lamp-ink: #1a1206;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--hall); color-scheme: dark; scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font: 1.0625rem/1.6 var(--sans);
+  color: var(--text);
+  /* the booth's light, falling off into the hall */
+  background:
+    radial-gradient(60rem 34rem at 50% -6rem, rgba(255, 180, 84, 0.2), rgba(255, 180, 84, 0.05) 45%, transparent 72%)
+    no-repeat var(--hall);
+}
+
+a { color: var(--lamp); text-underline-offset: 0.2em; }
+a:hover { color: #ffd08f; }
+:focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; border-radius: 2px; }
+
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--lamp); color: var(--lamp-ink); padding: 0.5rem 0.75rem; z-index: 2; }
+
+header.site, main, footer.site { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+
+header.site { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: baseline; justify-content: space-between; padding-top: 1.25rem; }
+header.site .name { font-weight: 700; color: var(--text); text-decoration: none; }
+header.site nav { display: flex; gap: 1.1rem; font: 0.8125rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; }
+header.site nav a { color: var(--dim); text-decoration: none; padding: 0.4rem 0; }
+header.site nav a:hover { color: var(--lamp); }
+
+section { padding: 2.75rem 0; border-top: 1px solid var(--line); }
+section.hero { border-top: 0; padding: 4.5rem 0 3.5rem; }
+
+.eyebrow { margin: 0 0 0.5rem; font: 0.8125rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+
+h1 { margin: 0; font-size: clamp(2.6rem, 9vw, 4.5rem); line-height: 1; letter-spacing: -0.03em; }
+h2 { margin: 0 0 1.25rem; font-size: 1.75rem; letter-spacing: -0.01em; }
+h3 { margin: 0; font-size: 1.125rem; }
+p { margin: 0 0 1rem; }
+
+.tagline { margin: 1rem 0 0.5rem; font-size: 1.5rem; color: var(--lamp); }
+.lede { max-width: 34rem; font-size: 1.1875rem; }
+.cta { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin: 1.75rem 0 0; }
+.btn { display: inline-block; padding: 0.8rem 1.25rem; border-radius: 0.4rem; background: var(--lamp); color: var(--lamp-ink); font-weight: 700; text-decoration: none; }
+.btn:hover { background: #ffc673; color: var(--lamp-ink); }
+.more { color: var(--dim); }
+
+/* the booth screen */
+.screen { display: grid; gap: 0.5rem; margin: 0 0 1.25rem; padding: 1.75rem 1.5rem; border: 1px solid #4a3a22; border-radius: 0.5rem; background: linear-gradient(160deg, #2a1d0c, #120e09 70%); color: var(--text); text-decoration: none; box-shadow: 0 0 5rem -1.5rem rgba(255, 180, 84, 0.45); }
+.screen:hover { border-color: var(--lamp); color: var(--text); }
+.screen-event { font: 0.8125rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--lamp); }
+.screen-title { font-size: clamp(1.5rem, 5vw, 2.1rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.screen-go { margin-top: 0.75rem; font: 0.875rem var(--mono); color: var(--lamp); }
+
+/* badges */
+.badges, .boxes, .links, .box-links, .badge ul { list-style: none; margin: 0; padding: 0; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; }
+.badge { position: relative; padding: 2.25rem 1rem 1rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--floor); }
+.badge::before { content: ""; position: absolute; top: 0.8rem; left: 50%; width: 2.25rem; height: 0.4rem; margin-left: -1.125rem; border-radius: 0.2rem; background: var(--hall); border: 1px solid var(--line); } /* lanyard slot */
+.badge-years { margin: 0 0 0.25rem; font: 0.8125rem var(--mono); color: var(--lamp); }
+.badge-title { margin: 0.15rem 0 0.6rem; color: var(--dim); }
+.badge ul { font-size: 0.9375rem; }
+.badge ul li + li { margin-top: 0.25rem; }
+
+/* swag boxes */
+.boxes { display: grid; gap: 1rem; }
+.box { padding: 1.25rem; border: 1px dashed #4a4038; border-radius: 0.5rem; background: var(--floor); }
+.box h3 { margin-bottom: 0.5rem; }
+.status { margin-left: 0.5rem; padding: 0.15rem 0.5rem; border: 1px solid #4a3a22; border-radius: 1rem; font: 0.75rem var(--mono); color: var(--lamp); vertical-align: middle; white-space: nowrap; }
+.box p:last-child, .box-links { margin-bottom: 0; }
+.box-links li { padding: 0.2rem 0; }
+.box-links span { color: var(--dim); font-size: 0.9375rem; }
+.box-links span::before { content: "· "; }
+.todo { padding: 0.5rem 0.75rem; border-left: 3px solid var(--lamp); background: #1d1810; font-size: 0.9375rem; }
+.todo strong { font: 0.75rem var(--mono); letter-spacing: 0.08em; color: var(--lamp); margin-right: 0.4rem; }
+
+/* links */
+.links li { border-bottom: 1px solid var(--line); }
+.links a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.9rem 0; text-decoration: none; }
+.links .l { color: var(--text); font-weight: 600; }
+.links .h { font: 0.9375rem var(--mono); overflow-wrap: anywhere; text-align: right; }
+.links a:hover .l { color: var(--lamp); }
+
+footer.site { padding-bottom: 3rem; color: var(--dim); font-size: 0.875rem; }
+footer.site p { margin: 0; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print { body { background: #fff; color: #000; } a { color: #000; } }
