@@ -11,7 +11,7 @@ One mesh per group (see GROUP in booth.py):
     badge_N    one badge per past job                atlas A
     boxes      the Joybeam boxes                     atlas B
     floor      a patch of hall floor under the pool  atlas C
-    screen     a plain rectangle; the page draws on it
+    booth_screen, joy_screen   plain rectangles; the page draws on them
 """
 import math
 import os
@@ -230,7 +230,7 @@ def main():
             o.data.materials.append(ink)
 
     # One mesh per group.
-    names = sorted({o["group"] for o in scene.objects if o.type == "MESH" and o.get("group") not in (None, "hall", "screen_glow")})
+    names = sorted({o["group"] for o in scene.objects if o.type == "MESH" and o.get("group") not in (None, "hall", "screen_glow", "joy_glow")})
     exported = []
     for g in names:
         objs = [o for o in scene.objects if o.type == "MESH" and o.get("group") == g]
@@ -258,6 +258,21 @@ def main():
     screen = bpy.data.objects.new("booth_screen", me)
     scene.collection.objects.link(screen)
     exported.append(screen)
+
+    # Same for the face of the Joybeam display on the counter (position from booth.py).
+    a, hw = 0.45, 0.0675
+    cx, cy, cz = 0.42 - math.sin(a) * 0.064, -0.98 - math.cos(a) * 0.064, 1.035 + 0.085
+    rx, ry = math.cos(a) * hw, -math.sin(a) * hw  # the face's "right", seen from in front
+    me = bpy.data.meshes.new("joy_screen")
+    me.from_pydata([(cx - rx, cy - ry, cz - hw), (cx + rx, cy + ry, cz - hw),
+                    (cx + rx, cy + ry, cz + hw), (cx - rx, cy - ry, cz + hw)], [], [(0, 1, 2, 3)])
+    layer = me.uv_layers.new()
+    for loop, co in zip(layer.data, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+        loop.uv = co
+    me.materials.append(flat("joy_flat", (1.0, 0.5, 0.05)))
+    joy = bpy.data.objects.new("joy_screen", me)
+    scene.collection.objects.link(joy)
+    exported.append(joy)
 
     select(exported)
     bpy.ops.export_scene.gltf(

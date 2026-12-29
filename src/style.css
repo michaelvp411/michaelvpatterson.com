@@ -52,6 +52,8 @@ p { margin: 0 0 1rem; }
 
 .tagline { margin: 1rem 0 0.5rem; font-size: 1.5rem; color: var(--lamp); }
 .lede { max-width: 34rem; font-size: 1.1875rem; }
+.hero-figure { margin: 2.5rem 0 0; }
+.hero-figure img { display: block; width: 100%; height: auto; border-radius: 0.5rem; background: #000; }
 .cta { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin: 1.75rem 0 0; }
 .btn { display: inline-block; padding: 0.8rem 1.25rem; border-radius: 0.4rem; background: var(--lamp); color: var(--lamp-ink); font-weight: 700; text-decoration: none; }
 .btn:hover { background: #ffc673; color: var(--lamp-ink); }
@@ -103,24 +105,37 @@ footer.site p { margin: 0; padding-top: 1.5rem; border-top: 1px solid var(--line
 .stage-poster, .stage-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .stage-canvas { opacity: 0; transition: opacity 1.4s ease; }
 .is-live .stage-canvas { opacity: 1; }
-.stage-copy { position: absolute; z-index: 2; top: 50%; left: clamp(1.5rem, 6vw, 6rem); width: min(30rem, 40vw); transform: translateY(-50%); transition: opacity 0.5s, visibility 0.5s; }
+.stage-copy { position: absolute; z-index: 2; top: 50%; left: clamp(1.5rem, 6vw, 6rem); width: min(30rem, 40vw); transform: translateY(-50%); transition: opacity 0.5s; }
 .stage-copy section.hero { padding: 0; }
 .stage-copy h1 { font-size: clamp(2.6rem, 5.2vw, 4.5rem); }
-.is-close .stage-copy { opacity: 0; visibility: hidden; }
+.is-close .stage-copy { opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; }
 .is-failed .stage-enter { display: none; }
 .btn-quiet, .stage-hud button { padding: 0.75rem 1.1rem; border: 1px solid #5a4526; border-radius: 0.4rem; background: rgba(11, 10, 9, 0.7); color: var(--lamp); font: inherit; font-weight: 600; cursor: pointer; }
 .btn-quiet:hover, .stage-hud button:hover { border-color: var(--lamp); }
 .stage-hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .stage-hud > * { position: absolute; left: 2.5rem; pointer-events: auto; }
+.stage-hud [hidden] { display: none; }
 .hud-back { top: 4.75rem; }
-.hud-hint { bottom: 2rem; margin: 0; padding: 0.5rem 0.8rem; border-radius: 0.4rem; background: rgba(11, 10, 9, 0.7); color: var(--dim); font: 0.8125rem var(--mono); }
-.hud-panel { bottom: 2rem; width: 20rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 0.5rem; background: rgba(11, 10, 9, 0.9); }
-.hud-panel h2 { margin: 0; font-size: 1.5rem; }
-.hud-panel ul { margin: 0 0 0.9rem; padding-left: 1.1rem; font-size: 0.9375rem; }
+.stage-hud .hud-sound { top: 4.75rem; left: auto; right: 2.5rem; padding: 0.5rem 0.9rem; font-size: 0.875rem; }
+.hud-list { top: 9.5rem; width: 11rem; }
+.hud-list ul, .hud-lines, .hud-links { list-style: none; margin: 0; padding: 0; }
+.hud-list li + li { margin-top: 0.4rem; }
+.stage-hud .hud-list button { width: 100%; padding: 0.5rem 0.8rem; font-size: 0.9375rem; text-align: left; color: var(--text); }
+.stage-hud .hud-list button[aria-current="true"] { border-color: var(--lamp); color: var(--lamp); }
+.hud-panel { top: 9.5rem; width: min(20rem, 26vw); max-height: calc(100% - 11.5rem); overflow: auto; padding: 1.25rem; border: 1px solid var(--line); border-radius: 0.5rem; background: rgba(11, 10, 9, 0.92); }
+.hud-panel h2 { margin: 0; font-size: 1.5rem; line-height: 1.2; }
+.hud-panel h2:focus { outline: none; }
+.hud-lines { margin-bottom: 0.9rem; font-size: 0.9375rem; }
+.hud-lines li + li { margin-top: 0.3rem; }
+.hud-links { margin-bottom: 0.9rem; font-size: 0.9375rem; }
+.hud-links span { color: var(--dim); }
 .hud-title { margin: 0.1rem 0 0.6rem; color: var(--dim); }
+.hud-panel h2 + .hud-lines { margin-top: 0.6rem; }
 .hud-now { font-size: 0.875rem; color: var(--dim); }
-.hud-buttons { display: flex; gap: 0.6rem; margin: 0; }
-.hud-buttons button { padding: 0.45rem 0.8rem; font-size: 0.875rem; }
+.hud-buttons { margin: 0; }
+.stage-hud .hud-buttons button { padding: 0.45rem 0.8rem; font-size: 0.875rem; }
+.stage-tip { position: absolute; top: 0; left: 0; z-index: 4; padding: 0.3rem 0.6rem; border-radius: 0.3rem; background: rgba(11, 10, 9, 0.92); border: 1px solid #5a4526; color: var(--text); font: 0.8125rem var(--mono); white-space: nowrap; pointer-events: none; }
+.stage[data-fps]::after { content: attr(data-fps) " fps"; position: absolute; right: 2.5rem; bottom: 1rem; z-index: 4; color: var(--lamp); font: 0.8125rem var(--mono); }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media print { body { background: #fff; color: #000; } a { color: #000; } }

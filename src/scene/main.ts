@@ -2,6 +2,7 @@
 // and has already put the still image on screen.
 import {
   AdditiveBlending,
+  Box3,
   Color,
   Mesh,
   MeshBasicMaterial,
@@ -16,9 +17,13 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { content } from "../content.ts";
+import { describe, sameItem } from "./items.ts";
 import { badges } from "./objects/badges.ts";
+import { boxes } from "./objects/boxes.ts";
+import { display } from "./objects/display.ts";
 import { screen } from "./objects/screen.ts";
-import type { Ctx, SceneEvents, SceneModule } from "./types.ts";
+import { createSound } from "./sound.ts";
+import type { Ctx, Item, SceneEvents, SceneModule } from "./types.ts";
 
 // Cameras, from blender/booth.py CAMS. Blender (x, y, z) is three (x, z, -y).
 const SHOTS = {
@@ -27,6 +32,7 @@ const SHOTS = {
 };
 const ZOOM_SECONDS = 2.2;
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function start(stage: HTMLElement): Promise<void> {
   const canvas = stage.querySelector<HTMLCanvasElement>(".stage-canvas")!;
@@ -49,27 +55,27 @@ export async function start(stage: HTMLElement): Promise<void> {
   });
   scene.add(root);
 
-  // ----- modules -----
+  // ----- modules: one per object on the booth -----
   const listeners: { [K in keyof SceneEvents]?: ((d: SceneEvents[K]) => void)[] } = {};
-  const pickable: { object: Object3D; owner: SceneModule }[] = [];
+  const pickable: { object: Object3D; owner: SceneModule; label: string }[] = [];
   let mounting: SceneModule;
   const ctx: Ctx = {
     scene,
     camera,
     root,
     content,
-    pick: (object) => pickable.push({ object, owner: mounting }),
+    pick: (object, label) => pickable.push({ object, owner: mounting, label }),
     on: (event, fn) => ((listeners[event] ??= []) as unknown[]).push(fn),
     emit: (event, data) => listeners[event]?.forEach((fn) => fn(data)),
   };
-  const modules: SceneModule[] = [screen(), badges()];
+  const modules: SceneModule[] = [screen(), badges(), boxes(), display()];
   for (const m of modules) {
     mounting = m;
     m.mount(ctx);
   }
 
   // A polished floor: the booth drawn again upside down and dim, with the floor's own light added on top.
-  // Built after the modules mount so that it picks up the screen's live material.
+  // Built after the modules mount so that it picks up the screens' live materials.
   const REFLECTIVITY = 0.08; // linear light, so this reads brighter than it sounds
   const FALLOFF = 2.6; // per metre above the floor: only what is near the ground reflects
   const floor = root.getObjectByName("floor") as Mesh;
@@ -77,13 +83,12 @@ export async function start(stage: HTMLElement): Promise<void> {
   floorMaterial.blending = AdditiveBlending;
   floorMaterial.depthWrite = false;
   floor.renderOrder = 1;
-  floor.visible = false;
   const mirror = root.clone(true);
-  floor.visible = true;
   mirror.scale.y = -1;
+  mirror.getObjectByName("floor")?.removeFromParent();
   mirror.traverse((o) => {
     if (!(o instanceof Mesh)) return;
-    const m = (o.material as MeshBasicMaterial).clone(); // shares the texture, so the screen's reflection plays too
+    const m = (o.material as MeshBasicMaterial).clone(); // shares the texture, so a playing screen reflects too
     m.color.multiplyScalar(REFLECTIVITY);
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
@@ -95,7 +100,6 @@ export async function start(stage: HTMLElement): Promise<void> {
     };
     o.material = m;
   });
-  mirror.getObjectByName("floor")?.removeFromParent();
   scene.add(mirror);
 
   // ----- camera -----
@@ -112,10 +116,15 @@ export async function start(stage: HTMLElement): Promise<void> {
     pos.lerpVectors(SHOTS.wide.pos, SHOTS.close.pos, k);
     look.lerpVectors(SHOTS.wide.look, SHOTS.close.look, k);
     const lens = SHOTS.wide.lens + (SHOTS.close.lens - SHOTS.wide.lens) * k;
-    // Match the still, which is a 16:9 image shown with object-fit: cover.
+    // Wide: match the still, a 16:9 image shown with object-fit: cover, so narrow windows crop the sides.
+    // Close: never crop the booth; narrow windows see more floor and ceiling instead.
     const a = camera.aspect;
-    const half = a >= 16 / 9 ? Math.atan(18 / lens / a) : Math.atan(10.125 / lens);
-    camera.fov = (half * 2 * 180) / Math.PI;
+    const fitWidth = Math.atan(18 / lens / a);
+    const cover = a >= 16 / 9 ? fitWidth : Math.atan(10.125 / lens);
+    camera.fov = ((cover + (fitWidth - cover) * k) * 2 * 180) / Math.PI;
+    // Close: slide the picture right to leave a column for the buttons on the left.
+    const { clientWidth: w, clientHeight: h } = stage;
+    camera.setViewOffset(w, h, -0.06 * w * k, 0, w, h);
     // a little parallax from the pointer
     right.subVectors(look, pos).cross(camera.up).normalize();
     const reach = 0.1 + 0.08 * k;
@@ -133,21 +142,45 @@ export async function start(stage: HTMLElement): Promise<void> {
   new ResizeObserver(resize).observe(stage);
   resize();
 
-  // ----- HUD -----
+  // ----- HUD: real buttons for everything, so the booth works without a mouse -----
   const hud = stage.querySelector<HTMLElement>(".stage-hud")!;
   const back = hud.querySelector<HTMLButtonElement>(".hud-back")!;
-  const hint = hud.querySelector<HTMLElement>(".hud-hint")!;
+  const soundButton = hud.querySelector<HTMLButtonElement>(".hud-sound")!;
+  const list = hud.querySelector<HTMLElement>(".hud-list")!;
   const panel = hud.querySelector<HTMLElement>(".hud-panel")!;
+  const tip = stage.querySelector<HTMLElement>(".stage-tip")!;
   const enter = stage.querySelector<HTMLButtonElement>(".stage-enter")!;
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const sound = createSound();
   let soundOn = false;
+  let current: Item | null = null;
+  let opener: HTMLElement | null = null;
+
+  const items: Item[] = [
+    { kind: "talk" },
+    ...content.jobs.map((_, index): Item => ({ kind: "job", index })),
+    { kind: "venture", index: 0 },
+  ];
+  list.querySelector("ul")!.innerHTML = items
+    .map((item, i) => {
+      const name = item.kind === "talk" ? "The talk" : describe(item, content).title;
+      return `<li><button type="button" data-item="${i}">${esc(name)}</button></li>`;
+    })
+    .join("");
+  list.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-item]");
+    if (!b) return;
+    opener = b;
+    ctx.emit("show", items[Number(b.dataset.item)]);
+  });
 
   function setZoom(target: 0 | 1) {
     zoomTarget = target;
     stage.classList.toggle("is-close", target === 1);
     hud.hidden = target === 0;
-    if (target === 0) ctx.emit("stop", undefined);
-    else back.focus({ preventScroll: true });
+    tip.hidden = true;
+    if (target === 0) {
+      if (current) ctx.emit("stop", undefined);
+    } else back.focus({ preventScroll: true });
   }
   enter.addEventListener("click", () => setZoom(1));
   back.addEventListener("click", () => {
@@ -155,37 +188,51 @@ export async function start(stage: HTMLElement): Promise<void> {
     enter.focus({ preventScroll: true });
   });
   addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && zoomTarget === 1) back.click();
+    if (e.key !== "Escape" || zoomTarget === 0) return;
+    if (current) ctx.emit("stop", undefined);
+    else back.click();
   });
 
-  ctx.on("play", ({ job }) => {
-    const j = content.jobs[job];
-    hint.hidden = true;
-    panel.hidden = false;
-    panel.innerHTML = `<p class="eyebrow">${esc(j.years)}</p>
-<h2>${esc(j.employer)}</h2>
-<p class="hud-title">${esc(j.title)}</p>
-<ul>${j.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
-<p class="hud-now">On the screen: a clip from <a href="${esc(content.talk.url)}" rel="noopener">${esc(content.talk.title)}</a></p>
-<p class="hud-buttons"><button type="button" data-sound aria-pressed="${soundOn}">Sound ${soundOn ? "on" : "off"}</button><button type="button" data-stop>Stop</button></p>`;
+  soundButton.addEventListener("click", () => {
+    soundOn = !soundOn;
+    soundButton.textContent = `Sound ${soundOn ? "on" : "off"}`;
+    soundButton.setAttribute("aria-pressed", String(soundOn));
+    sound.set(soundOn);
     ctx.emit("sound", { on: soundOn });
   });
+
+  ctx.on("show", (item) => {
+    current = item;
+    sound.tick();
+    const card = describe(item, content);
+    const links = card.links
+      .map((l) => `<li><a href="${esc(l.url)}" rel="noopener">${esc(l.label)}</a> <span>${esc(l.handle)}</span></li>`)
+      .join("");
+    panel.innerHTML = `<p class="eyebrow">${esc(card.eyebrow)}</p>
+<h2 tabindex="-1">${esc(card.title)}</h2>
+${card.sub ? `<p class="hud-title">${esc(card.sub)}</p>` : ""}
+<ul class="hud-lines">${card.lines.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+${card.clip ? `<p class="hud-now">Playing on the booth screen${soundOn ? "" : ", muted"}.</p>` : ""}
+${links ? `<ul class="hud-links">${links}</ul>` : ""}
+<p class="hud-buttons"><button type="button" data-close>&larr; Everything on the booth</button></p>`;
+    panel.hidden = false;
+    list.hidden = true;
+    for (const b of list.querySelectorAll<HTMLButtonElement>("button")) {
+      b.setAttribute("aria-current", String(sameItem(items[Number(b.dataset.item)], item)));
+    }
+    if (opener) panel.querySelector<HTMLElement>("h2")!.focus({ preventScroll: true });
+  });
   const closePanel = () => {
+    current = null;
     panel.hidden = true;
-    hint.hidden = false;
+    list.hidden = false;
+    if (opener && zoomTarget === 1) opener.focus({ preventScroll: true });
+    opener = null;
   };
   ctx.on("stop", closePanel);
   ctx.on("ended", closePanel);
   panel.addEventListener("click", (e) => {
-    const b = (e.target as HTMLElement).closest("button");
-    if (!b) return;
-    if (b.hasAttribute("data-stop")) ctx.emit("stop", undefined);
-    else {
-      soundOn = !soundOn;
-      b.textContent = `Sound ${soundOn ? "on" : "off"}`;
-      b.setAttribute("aria-pressed", String(soundOn));
-      ctx.emit("sound", { on: soundOn });
-    }
+    if ((e.target as HTMLElement).closest("[data-close]")) ctx.emit("stop", undefined);
   });
 
   // ----- pointer -----
@@ -193,40 +240,69 @@ export async function start(stage: HTMLElement): Promise<void> {
   const ndc = new Vector2();
   let hovered: (typeof pickable)[number] | null = null;
 
-  function hit(e: PointerEvent) {
+  function hit(e: MouseEvent) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    pointer.copy(ndc);
     if (zoom < 0.95) return null;
     ray.setFromCamera(ndc, camera);
-    for (const p of pickable) if (ray.intersectObject(p.object, true).length) return p;
-    return null;
+    let best: (typeof pickable)[number] | null = null;
+    let nearest = Infinity;
+    for (const p of pickable) {
+      const d = ray.intersectObject(p.object, true)[0]?.distance ?? Infinity;
+      if (d < nearest) [best, nearest] = [p, d];
+    }
+    return best;
+  }
+  function hover(p: typeof hovered) {
+    if (p === hovered) return;
+    if (hovered) hovered.owner.input({ type: "leave", object: hovered.object });
+    if (p) p.owner.input({ type: "hover", object: p.object });
+    hovered = p;
   }
   canvas.addEventListener("pointermove", (e) => {
     const p = hit(e);
-    if (p !== hovered) {
-      if (hovered) hovered.owner.input({ type: "leave", object: hovered.object });
-      if (p) p.owner.input({ type: "hover", object: p.object });
-      hovered = p;
-    }
+    if (e.pointerType !== "touch") pointer.copy(ndc);
+    hover(p);
     canvas.style.cursor = p || zoomTarget === 0 ? "pointer" : "";
+    tip.hidden = !p;
+    if (p) {
+      tip.textContent = p.label;
+      const r = stage.getBoundingClientRect();
+      tip.style.transform = `translate(${e.clientX - r.left + 16}px, ${e.clientY - r.top + 18}px)`;
+    }
   });
   canvas.addEventListener("pointerleave", () => {
     pointer.set(0, 0);
-    if (hovered) hovered.owner.input({ type: "leave", object: hovered.object });
-    hovered = null;
+    hover(null);
+    tip.hidden = true;
   });
   canvas.addEventListener("click", (e) => {
     if (zoomTarget === 0) return setZoom(1);
-    const p = hit(e as PointerEvent);
-    if (p) p.owner.input({ type: "click", object: p.object });
+    const p = hit(e);
+    if (!p) return;
+    opener = null; // pointer users keep their place; focus stays put
+    p.owner.input({ type: "click", object: p.object });
   });
+
+  // For the browser checks in scripts/: where each pickable is on screen right now.
+  (stage as HTMLElement & { __pickables?: unknown }).__pickables = () => {
+    const r = canvas.getBoundingClientRect();
+    const box = new Box3();
+    const c = new Vector3();
+    return pickable.map((p) => {
+      box.setFromObject(p.object).getCenter(c).project(camera);
+      return { label: p.label, x: r.left + ((c.x + 1) / 2) * r.width, y: r.top + ((1 - c.y) / 2) * r.height };
+    });
+  };
 
   // ----- loop -----
   let visible = true;
   new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(stage);
+  const showFps = new URLSearchParams(location.search).has("fps");
   let last = performance.now();
   let frames = 0;
+  let fpsFrames = 0;
+  let fpsSince = last;
   renderer.setAnimationLoop((now) => {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
@@ -238,6 +314,11 @@ export async function start(stage: HTMLElement): Promise<void> {
     for (const m of modules) m.frame(now / 1000, dt);
     renderer.render(scene, camera);
     if (++frames === 2) stage.classList.add("is-live"); // fade the canvas in over the still
+    const shot = zoom === 0 ? "wide" : zoom === 1 ? "close" : "moving";
+    if (stage.dataset.shot !== shot) stage.dataset.shot = shot;
+    if (showFps && ++fpsFrames && now - fpsSince >= 1000) {
+      stage.dataset.fps = String(Math.round((fpsFrames * 1000) / (now - fpsSince)));
+      [fpsFrames, fpsSince] = [0, now];
+    }
   });
-  (stage as HTMLElement & { __scene?: unknown }).__scene = { renderer, setZoom, modules }; // for tests
 }

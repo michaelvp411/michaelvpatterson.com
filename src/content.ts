@@ -15,6 +15,8 @@ export interface Job {
   title: string;
   years: string;
   notes: string[];
+  /** A video the booth screen plays for this job. */
+  clip?: string;
 }
 
 export interface Venture {
@@ -47,6 +49,8 @@ export const content = {
     title: "The Lethal Trifecta Is Already on Your Laptops",
     event: "AI Engineer World's Fair",
     url: "https://youtu.be/abw_m-DRi1k",
+    /** A short cut of the talk for the booth screen. Made by blender/clip.py. */
+    clip: "/media/talk-clip.mp4",
     summary:
       "Coding agents that read private data, take in untrusted content and reach the internet create an exfiltration risk on developer machines. This talk shows how.",
   },
@@ -58,6 +62,7 @@ export const content = {
       title: "Staff Solutions Engineer",
       years: "2025–2026",
       notes: ["SE of the Year 2025", "AI Engineer World's Fair speaker"],
+      clip: "/media/talk-clip.mp4",
     },
     {
       id: "drata",

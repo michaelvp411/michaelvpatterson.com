@@ -42,10 +42,13 @@ if (wants3d()) {
 <div class="stage-copy"></div>
 <div class="stage-hud" hidden>
   <button type="button" class="hud-back">&larr; Back to the aisle</button>
-  <p class="hud-hint">One badge on the rail is live. Try the first one.</p>
-  <section class="hud-panel" aria-live="polite" hidden></section>
-</div>`;
+  <button type="button" class="hud-sound" aria-pressed="false">Sound off</button>
+  <nav class="hud-list" aria-label="On the booth"><p class="eyebrow">On the booth</p><ul></ul></nav>
+  <section class="hud-panel" aria-live="polite" aria-label="Selected item" hidden></section>
+</div>
+<div class="stage-tip" aria-hidden="true" hidden></div>`;
   const copy = stage.querySelector(".stage-copy")!;
+  hero.querySelector(".hero-figure")?.remove(); // the stage itself is the picture
   copy.append(hero);
   const enter = document.createElement("button");
   enter.type = "button";

@@ -297,9 +297,11 @@ def build():
     # Joybeam: the small display that reacts to the room
     box("joy_body", (0.17, 0.12, 0.17), (0.42, -0.98, top + 0.085), M["ink"], rot=(0, 0, -0.45), bevel=0.02)
     jx, jy = 0.42 - math.sin(0.45) * 0.061, -0.98 - math.cos(0.45) * 0.061
+    GROUP[0] = "joy_glow"  # lights the bake; the page draws the live face
     box("joy_face", (0.135, 0.002, 0.135), (jx, jy, top + 0.085), M["joy"], rot=(0, 0, -0.45), bevel=0)
     text("joy_text", "ha.", 0.06, (jx - math.sin(0.45) * 0.002, jy - math.cos(0.45) * 0.002, top + 0.065), M["ink"],
          rot=(math.radians(90), 0, -0.45))
+    GROUP[0] = "static"
     # tent card
     box("tent", (0.26, 0.003, 0.15), (0.98, -1.05, top + 0.07), M["paper"], rot=(math.radians(-18), 0, 0.12), bevel=0)
     box("tent_back", (0.26, 0.003, 0.15), (0.985, -0.99, top + 0.07), M["paper"], rot=(math.radians(18), 0, 0.12), bevel=0)

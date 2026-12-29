@@ -48,6 +48,7 @@ export function renderBody(c: Content): string {
     <p class="tagline">${esc(c.person.tagline)}</p>
     <p class="lede">${esc(c.person.lede)}</p>
     <p class="cta"><a class="btn" href="${esc(primary.url)}"${ext(primary.url)}>Connect on ${esc(primary.label)}</a><a class="more" href="#links">Other ways to reach me</a></p>
+    <figure class="hero-figure"><img src="/scene/booth-960.jpg" width="960" height="540" loading="lazy" decoding="async" alt="A trade show booth, still lit, in a dark hall. The wall reads Michael Patterson, sales engineer and builder. On it hang five badges from past jobs and a screen showing his talk. Joybeam boxes are piled by the counter."></figure>
   </section>
 
   <section id="talk" aria-labelledby="talk-h">
@@ -76,7 +77,7 @@ ${c.jobs.map(job).join("\n")}
   </section>
 
   <section id="ventures" aria-labelledby="ventures-h">
-    <p class="eyebrow">Leftover swag boxes</p>
+    <p class="eyebrow">Boxes on the floor</p>
     <h2 id="ventures-h">Ventures</h2>
     <ul class="boxes">
 ${c.ventures.map(venture).join("\n")}

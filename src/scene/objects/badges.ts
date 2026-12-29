@@ -1,16 +1,15 @@
 // Badges on the rail, one per past job, in the order of content.jobs.
-// Each hangs from its peg and swings when touched. Phase 3: only the first is live.
+// Each hangs from its peg and swings when touched. Clicking one shows that job.
 import { Box3, BoxGeometry, Mesh, Vector3, type Object3D } from "three";
 import type { Ctx, SceneModule } from "../types.ts";
 
-const LIVE = [0];
 const STIFFNESS = 38; // spring pulling the badge back to rest
 const DAMPING = 2.2;
 
 interface Badge {
   object: Object3D;
   /** A fixed, invisible click area, so the badge cannot swing out from under the pointer. */
-  target?: Mesh;
+  target: Mesh;
   angle: number;
   velocity: number;
   hovered: boolean;
@@ -19,38 +18,37 @@ interface Badge {
 export function badges(): SceneModule {
   let ctx: Ctx;
   const all: Badge[] = [];
-  let playing = false;
+  let busy = false;
   let nextNudge = 3;
-
-  const indexOf = (o: Object3D) => all.findIndex((b) => b && b.target === o);
 
   return {
     mount(c) {
       ctx = c;
-      c.content.jobs.forEach((_, i) => {
+      c.content.jobs.forEach((job, i) => {
         const object = c.root.getObjectByName(`badge_${i}`);
         if (!object) return;
-        all[i] = { object, angle: 0, velocity: 0, hovered: false };
-        if (LIVE.includes(i)) {
-          const box = new Box3().setFromObject(object).expandByScalar(0.025);
-          const target = new Mesh(new BoxGeometry(...box.getSize(new Vector3()).toArray()));
-          box.getCenter(target.position);
-          target.visible = false; // still hit by the raycaster
-          c.scene.add(target);
-          all[i].target = target;
-          c.pick(target);
-        }
+        const box = new Box3().setFromObject(object).expandByScalar(0.02);
+        const target = new Mesh(new BoxGeometry(...box.getSize(new Vector3()).toArray()));
+        box.getCenter(target.position);
+        target.visible = false; // still hit by the raycaster
+        c.scene.add(target);
+        all[i] = { object, target, angle: 0, velocity: 0, hovered: false };
+        c.pick(target, `${job.employer} \u00B7 ${job.years}`);
       });
-      c.on("play", () => (playing = true));
-      c.on("stop", () => (playing = false));
-      c.on("ended", () => (playing = false));
+      c.on("show", (item) => {
+        busy = true;
+        if (item.kind === "job" && all[item.index]) all[item.index].velocity += 2.2;
+      });
+      c.on("stop", () => (busy = false));
+      c.on("ended", () => (busy = false));
     },
 
     frame(t, dt) {
-      // now and then the live badge stirs, so people notice it
-      if (!playing && t > nextNudge) {
+      // now and then one badge stirs, so people notice they can be touched
+      if (!busy && t > nextNudge) {
         nextNudge = t + 5;
-        for (const i of LIVE) if (all[i] && !all[i].hovered) all[i].velocity += 0.9;
+        const b = all[Math.floor(t / 5) % all.length];
+        if (b && !b.hovered) b.velocity += 0.9;
       }
       const step = Math.min(dt, 1 / 30);
       for (const b of all) {
@@ -65,24 +63,23 @@ export function badges(): SceneModule {
     },
 
     input(e) {
-      const i = indexOf(e.object);
-      if (i < 0) return;
-      const b = all[i];
+      const index = all.findIndex((b) => b && b.target === e.object);
+      if (index < 0) return;
+      const b = all[index];
       if (e.type === "hover") {
         b.hovered = true;
         b.velocity += 1.4;
       } else if (e.type === "leave") {
         b.hovered = false;
-      } else if (e.type === "click") {
-        b.velocity += 2.2;
-        ctx.emit("play", { job: i });
+      } else {
+        ctx.emit("show", { kind: "job", index });
       }
     },
 
     stop() {
       for (const b of all) {
-        b?.target?.geometry.dispose();
-        b?.target?.removeFromParent();
+        b?.target.geometry.dispose();
+        b?.target.removeFromParent();
       }
       all.length = 0;
     },
