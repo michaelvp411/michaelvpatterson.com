@@ -1,4 +1,4 @@
-media/
+/media/
 node_modules/
 dist/
 .shots/
