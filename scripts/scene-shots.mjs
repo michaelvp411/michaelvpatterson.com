@@ -191,29 +191,47 @@ const open = async (context, path = "") => {
   await at(page, "booth");
   await page.waitForTimeout(500);
   await page.screenshot({ path: ".shots/phone-1-booth.png" });
-  // a drag looks around and must not count as a tap
+  // a swipe moves one stop along the booth and must not count as a tap
   const client = await page.context().newCDPSession(page);
   const touch = (type, x, y) => client.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  await touch("touchStart", 300, 420);
-  for (let x = 300; x >= 100; x -= 20) await touch("touchMove", x, 420);
-  await touch("touchEnd", 100, 420);
-  await page.waitForTimeout(1500);
-  check("phone: dragging looks around without picking anything", (await page.getAttribute(".stage", "data-level")) === "booth");
-  await page.screenshot({ path: ".shots/phone-2-dragged.png" });
-  for (const label of ["Okta", "The talk", "Take a card"]) {
-    const spot = (await pickables(page)).find((s) => s.label.startsWith(label));
-    const onScreen = spot && spot.x > 5 && spot.x < 385 && spot.y > 60 && spot.y < 800;
-    if (onScreen) await page.touchscreen.tap(spot.x, spot.y);
-    else await page.evaluate((l) => [...document.querySelectorAll(".spot")].find((b) => b.getAttribute("aria-label").startsWith(l)).click(), label);
+  const swipe = async (from, to) => {
+    await touch("touchStart", from, 420);
+    for (let i = 1; i <= 8; i++) await touch("touchMove", from + ((to - from) * i) / 8, 420);
+    await touch("touchEnd", to, 420);
+    await page.waitForTimeout(300);
+    await at(page, "booth");
+  };
+  await swipe(300, 100);
+  check("phone: a swipe moves to the next stop without picking anything", (await page.getAttribute(".stage", "data-stop")) === "1" && (await page.getAttribute(".stage", "data-level")) === "booth");
+  await swipe(100, 300);
+  check("phone: a swipe back returns to the first stop", (await page.getAttribute(".stage", "data-stop")) === "0");
+  const names = ["badges", "talk", "counter", "joybeam"];
+  for (const [i, label, want] of [[0, "Okta", "Okta"], [1, "The talk", "The Lethal Trifecta Is Already on Your Laptops"], [2, "Take a card", "Michael Patterson"], [3, "Joybeam, orange", "Joybeam"]]) {
+    await page.tap(".stop-next");
+    await page.waitForTimeout(300);
+    await at(page, "booth");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `.shots/phone-2-stop-${names[i]}.png` });
+    const all = await pickables(page);
+    const spot = all.find((s) => s.label.startsWith(label));
+    const onScreen = spot.x > 10 && spot.x < 380 && spot.y > 70 && spot.y < 740;
+    check(`phone: ${label} is in view at the "${names[i]}" stop`, onScreen, `${Math.round(spot.x)}, ${Math.round(spot.y)}`);
+    // a blunt finger: 14 px off the marker still means that marker
+    await page.touchscreen.tap(spot.x + 10, spot.y + 10);
     await at(page, "focus");
     await page.waitForTimeout(label === "The talk" ? 3500 : 800);
-    const want = { "Okta": "Okta", "The talk": "The Lethal Trifecta Is Already on Your Laptops", "Take a card": "Michael Patterson" }[label];
-    check(`phone: ${label} opens${onScreen ? " by tap" : ""}`, (await title(page)) === want);
+    check(`phone: a tap near ${label} opens it`, (await title(page)) === want, `${await title(page)}`);
     const overflow = await page.evaluate(() => [...document.querySelectorAll(".caption *")].some((e) => e.getBoundingClientRect().right > innerWidth + 1));
     check(`phone: ${label} caption fits the screen`, !overflow);
-    await page.screenshot({ path: `.shots/phone-3-${label.toLowerCase().replace(/\W+/g, "-")}.png` });
+    await page.screenshot({ path: `.shots/phone-3-${names[i]}.png` });
+    if (i === 0) {
+      await page.touchscreen.tap(195, 330); // a stray tap on the wall
+      await page.waitForTimeout(700);
+      check("phone: a stray tap does not throw you back", (await page.getAttribute(".stage", "data-level")) === "focus");
+    }
     await page.tap(".hud-back");
     await at(page, "booth");
+    check(`phone: Back returns to the "${names[i]}" stop`, (await page.getAttribute(".stage", "data-stop")) === String(i + 1));
   }
   check("no console errors (phone)", errors.length === 0, errors.join(" / "));
   await page.context().close();

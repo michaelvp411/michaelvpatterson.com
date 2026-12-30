@@ -196,7 +196,24 @@ footer.site p { margin: 0; padding-top: 1.5rem; border-top: 1px solid var(--line
   .stage .cap-links a { padding: 0.45rem 0.8rem; font-size: 0.875rem; }
   .stage .cap-links span { display: none; }
 }
-@media (pointer: coarse) { .stage-tip { display: none; } }
+/* fingers: the markers stay, and are big enough to aim at */
+@media (pointer: coarse) {
+  .stage-tip { display: none; }
+  .stage[data-shot="booth"] .hud .spot::before { opacity: 0.9; left: -8px; top: -8px; width: 16px; height: 16px; border: 2px solid rgba(8, 7, 6, 0.55); animation: ping 2.2s infinite; }
+}
+/* the row of stops: upright phones only */
+.hud-stops { display: none; }
+@media (max-aspect-ratio: 4/5) {
+  .stage[data-level="booth"] .hud-stops { position: absolute; left: 0; right: 0; bottom: max(1.1rem, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 0.9rem; }
+  .hud-stops div { display: grid; justify-items: center; gap: 0.45rem; min-width: 8.5rem; }
+  .stop-name { font: 600 0.8125rem var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text); }
+  .stop-dots { display: flex; gap: 0.4rem; }
+  .stop-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.28); }
+  .stop-dots i.is-on { background: var(--lamp); }
+  .stage .hud-stops button { width: 2.9rem; height: 2.9rem; border: 1px solid rgba(255, 180, 84, 0.5); border-radius: 50%; background: rgba(8, 7, 6, 0.6); color: var(--lamp); font-size: 1.5rem; line-height: 1; }
+  .stage .hud-stops button:disabled { opacity: 0.25; }
+  .stage .hud-hint { bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 4.4rem); }
+}
 .return-booth { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 5; padding: 0.7rem 1.1rem; border: 1px solid var(--lamp); border-radius: 2rem; background: var(--lamp); color: var(--lamp-ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.6); }
 .return-booth[hidden] { display: none; }
 

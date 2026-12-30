@@ -71,6 +71,16 @@ function shotFor(item: Item): Pose {
   return { pos: look.clone().add(new Vector3(-0.35, 0.75, 1.35)), look, lens: 32 };
 }
 
+// On an upright phone the whole booth does not fit at a readable size, so the booth is seen from a row of
+// stops instead: swipe (or use the arrows) to move along it. In three.js axes.
+const STOPS: { name: string; pose: Pose }[] = [
+  { name: "The booth", pose: SHOTS.home },
+  { name: "Badges", pose: { pos: new Vector3(-1.12, 1.6, 0.85), look: new Vector3(-1.12, 1.62, -1.43), lens: 30 } },
+  { name: "The talk", pose: { pos: new Vector3(-0.15, 1.5, 1.45), look: new Vector3(0.95, 1.42, -1.4), lens: 30 } }, // from beside the counter, not over it
+  { name: "Counter", pose: { pos: new Vector3(0.6, 1.6, 2.75), look: new Vector3(1.08, 1.18, 1.0), lens: 30 } },
+  { name: "Joybeam", pose: { pos: new Vector3(-1.75, 1.35, 2.9), look: new Vector3(-0.75, 0.42, 0.55), lens: 30 } },
+];
+
 type Level = "aisle" | "booth" | "focus";
 /** How far the view turns with the pointer, in radians: [yaw, pitch]. */
 const LOOK: Record<Level, [number, number]> = { aisle: [0.035, 0.02], booth: [0.2, 0.09], focus: [0.05, 0.03] };
@@ -218,7 +228,10 @@ export async function start(stage: HTMLElement): Promise<Booth> {
   let pull = 1;
   const lookTarget = new Vector2();
   const MAX_HALF_V = (38 * Math.PI) / 180;
-  const STEP_BACK: Record<Level, number> = { aisle: 1.05, booth: 1.3, focus: 1.8 }; // at most this many times further
+  const STEP_BACK: Record<Level, number> = { aisle: 0.78, booth: 1.12, focus: 1.8 }; // at most this many times further
+  let stop = 0; // which of STOPS, on an upright phone
+  const tall = () => camera.aspect < 0.8;
+  const home = () => (tall() ? STOPS[stop].pose : SHOTS.home);
   let narrowSubject = false; // a badge fits an upright phone as it is
 
   function go(next: Pose, seconds: number, walk = false) {
@@ -247,14 +260,17 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     let back = 1;
     if (halfV > MAX_HALF_V) {
       halfV = MAX_HALF_V;
-      back = Math.min(design / (Math.tan(halfV) * a), level === "focus" && narrowSubject ? 1.1 : STEP_BACK[level]);
+      back = Math.min(
+        design / (Math.tan(halfV) * a),
+        level === "focus" && narrowSubject ? 1.1 : level === "booth" && stop > 0 ? 1 : STEP_BACK[level],
+      );
     }
     pull += (back - pull) * Math.min(1, dt * 3);
     camera.fov = (halfV * 2 * 180) / Math.PI;
     now.pos.sub(now.look).multiplyScalar(pull).add(now.look);
 
     // the view turns a little with the pointer, more once you are standing at the booth
-    reach.lerp(lookTarget.set(...LOOK[level]).multiplyScalar(a < 1 && level === "booth" ? 2.4 : 1), Math.min(1, dt * 2));
+    reach.lerp(lookTarget.set(...LOOK[level]).multiplyScalar(touching && !tall() && level === "booth" ? 2.4 : 1), Math.min(1, dt * 2));
     dir.subVectors(now.look, now.pos);
     const distance = dir.length();
     dir.normalize();
@@ -336,11 +352,29 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     tip.hidden = true;
   }
 
+  // the row of stops, for upright phones
+  const stops = hud.querySelector<HTMLElement>(".hud-stops")!;
+  const stopName = stops.querySelector<HTMLElement>(".stop-name")!;
+  const stopDots = stops.querySelector<HTMLElement>(".stop-dots")!;
+  stopDots.innerHTML = STOPS.map(() => "<i></i>").join("");
+  function setStop(next: number, move = true) {
+    stop = Math.max(0, Math.min(STOPS.length - 1, next));
+    stage.dataset.stop = String(stop);
+    stopName.textContent = STOPS[stop].name;
+    [...stopDots.children].forEach((d, i) => d.classList.toggle("is-on", i === stop));
+    stops.querySelector<HTMLButtonElement>(".stop-prev")!.disabled = stop === 0;
+    stops.querySelector<HTMLButtonElement>(".stop-next")!.disabled = stop === STOPS.length - 1;
+    if (move && level === "booth") go(home(), 1.1);
+  }
+  stops.querySelector(".stop-prev")!.addEventListener("click", () => setStop(stop - 1));
+  stops.querySelector(".stop-next")!.addEventListener("click", () => setStop(stop + 1));
+
   function enter(withSound = false) {
     if (level !== "aisle") return;
     if (withSound) setSound(true);
     setLevel("booth");
-    go(SHOTS.home, 4.2, true);
+    setStop(0, false);
+    go(home(), 4.2, true);
     for (let i = 0; i < 6; i++) sound.step(0.35 + i * 0.6);
     back.focus({ preventScroll: true });
   }
@@ -400,7 +434,7 @@ ${links ? `<ul class="cap-links">${links}</ul>` : ""}`;
     caption.hidden = true;
     if (level === "focus") {
       setLevel("booth");
-      go(SHOTS.home, 1.4);
+      go(home(), 1.4);
     }
     opener?.focus({ preventScroll: true });
     opener = null;
@@ -434,20 +468,37 @@ ${links ? `<ul class="cap-links">${links}</ul>` : ""}`;
     hovered = p;
   }
   // Touch: drag to look around. The view stays where it was left; a drag is not a tap.
-  let down: { x: number; y: number } | null = null;
+  // An upright phone: a swipe moves one stop along the booth, and the view leans with the finger meanwhile.
+  let down: { x: number; y: number; lastX: number; lastY: number } | null = null;
   let dragged = false;
+  let touching = false; // the last pointer was a finger
   canvas.addEventListener("pointerdown", (e) => {
-    down = { x: e.clientX, y: e.clientY };
+    down = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY };
     dragged = false;
+    touching = e.pointerType === "touch";
   });
-  addEventListener("pointerup", () => (down = null));
-  addEventListener("pointercancel", () => (down = null));
+  const release = (e: PointerEvent) => {
+    if (down && e.pointerType === "touch" && tall()) {
+      const dx = e.clientX - down.x;
+      const dy = e.clientY - down.y;
+      if (level === "booth" && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) setStop(stop + (dx < 0 ? 1 : -1));
+      pointer.set(0, 0); // the view settles back
+    }
+    down = null;
+  };
+  addEventListener("pointerup", release);
+  addEventListener("pointercancel", release);
   canvas.addEventListener("pointermove", (e) => {
     if (e.pointerType === "touch") {
       if (!down) return;
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) dragged = true;
-      pointer.x = Math.max(-1, Math.min(1, pointer.x - (e.movementX / stage.clientWidth) * 2.4));
-      pointer.y = Math.max(-1, Math.min(1, pointer.y + (e.movementY / stage.clientHeight) * 2));
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) dragged = true;
+      // movementX is not reliable for fingers on every phone: keep our own last position
+      const mx = e.clientX - down.lastX;
+      const my = e.clientY - down.lastY;
+      down.lastX = e.clientX;
+      down.lastY = e.clientY;
+      pointer.x = Math.max(-1, Math.min(1, pointer.x - (mx / stage.clientWidth) * 2.4));
+      pointer.y = Math.max(-1, Math.min(1, pointer.y + (my / stage.clientHeight) * 2));
       return;
     }
     const p = hit(e);
@@ -470,10 +521,22 @@ ${links ? `<ul class="cap-links">${links}</ul>` : ""}`;
   canvas.addEventListener("click", (e) => {
     if (dragged) return;
     if (level === "aisle") return enter();
-    const p = hit(e);
+    let p = hit(e);
+    if (touching) {
+      // A finger is blunt: a tap near a marker means that marker, whatever is exactly under the finger.
+      const r = canvas.getBoundingClientRect();
+      let nearest = 44; // CSS pixels
+      for (const q of pickable) {
+        projected.copy(q.center).project(camera);
+        if (projected.z > 1) continue;
+        const d = Math.hypot(r.left + ((projected.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - projected.y) / 2) * r.height - e.clientY);
+        if (d < nearest) [p, nearest] = [q, d];
+      }
+    }
     opener = null; // pointer users keep their place; focus stays put
     if (p) p.owner.input({ type: "click", object: p.object });
-    else if (level === "focus") ctx.emit("stop", undefined); // a click on nothing steps back
+    // a mouse click on nothing steps back; a stray tap does not, the Back button is for that
+    else if (level === "focus" && !touching) ctx.emit("stop", undefined);
   });
 
   // For the browser checks in scripts/: where each pickable is on screen right now.

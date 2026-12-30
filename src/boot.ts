@@ -47,7 +47,12 @@ if (wants3d()) {
   <button type="button" class="hud-back">&larr; Back to the aisle</button>
   <div class="hud-spots"></div>
   <section class="caption" aria-live="polite" aria-label="Selected item" hidden></section>
-  <p class="hud-hint">${matchMedia("(pointer: coarse)").matches ? "Drag to look around. Tap anything." : "Look around. Click anything that catches your eye."}</p>
+  <nav class="hud-stops" aria-label="Along the booth">
+    <button type="button" class="stop-prev" aria-label="Previous part of the booth">&lsaquo;</button>
+    <div><span class="stop-name" aria-live="polite"></span><span class="stop-dots" aria-hidden="true"></span></div>
+    <button type="button" class="stop-next" aria-label="Next part of the booth">&rsaquo;</button>
+  </nav>
+  <p class="hud-hint">${matchMedia("(pointer: coarse)").matches ? (matchMedia("(max-aspect-ratio: 4/5)").matches ? "Swipe to move along the booth. Tap a dot." : "Drag to look around. Tap a dot.") : "Look around. Click anything that catches your eye."}</p>
 </div>
 <div class="stage-corner">
   <button type="button" class="hud-sound" aria-pressed="false">Sound off</button>
