@@ -5,7 +5,7 @@ import type { Content } from "../content.ts";
 export type Item =
   | { kind: "talk" }
   | { kind: "job"; index: number }
-  | { kind: "venture"; index: number }
+  | { kind: "venture"; index: number; /** picked on this Joybeam device: the camera goes to it */ device?: number }
   | { kind: "contact" };
 
 export interface SceneEvents {
@@ -35,7 +35,7 @@ export interface Anchors {
   exits: { center: number[] }[];
   lanyards: number[][];
   screen: Rect;
-  joy: Rect;
+  joys: Rect[];
   counter: { center: number[] };
   cards: { center: number[] };
   bell: { center: number[] };
@@ -51,8 +51,9 @@ export interface Ctx {
   root: Object3D;
   content: Content;
   anchors: Anchors;
-  /** Register an object as hoverable and clickable. The module that registers it receives its input. */
-  pick(object: Object3D, label: string): void;
+  /** Register an object as hoverable and clickable. The module that registers it receives its input.
+   * center is where its marker goes, if the middle of the object is not on the object. */
+  pick(object: Object3D, label: string, center?: number[]): void;
   on<K extends keyof SceneEvents>(event: K, fn: (data: SceneEvents[K]) => void): void;
   emit<K extends keyof SceneEvents>(event: K, data: SceneEvents[K]): void;
 }

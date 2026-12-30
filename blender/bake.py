@@ -226,7 +226,7 @@ def main():
     atlases = {
         "A": solid(exact("static")),
         "T": solid(exact("truss")),
-        "P": solid(exact("props") + exact("bell") + group("badge_")),
+        "P": solid(exact("props") + exact("bell") + group("badge_") + [o for o in group("joy_") if o["group"] != "joy_glow"]),
         "B": solid(exact("boxes") + exact("todo")),
         "C": solid(exact("floor")),
         "F": solid(exact("floor_far")),
@@ -287,7 +287,8 @@ def main():
 
     A = booth.ANCHORS
     canvas("booth_screen", A["screen"], (0.02, 0.05, 0.2))
-    canvas("joy_screen", A["joy"], (1.0, 0.5, 0.05))
+    for i, an in enumerate(A["joys"]):
+        canvas(f"joy_screen_{i}", an, (0.05, 0.05, 0.06))
     for i, an in enumerate(A["badges"]):
         canvas(f"badge_face_{i}", an, (0.8, 0.78, 0.72))
 

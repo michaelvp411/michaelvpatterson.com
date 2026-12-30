@@ -53,19 +53,22 @@ Personal site for Michael Patterson. Concept, scope and open questions are in `P
   - `blender/booth.py`: builds the scene and renders stills into `blender/out/` (`-- wide home screen badges boxes counter`).
   - `blender/bake.py`: bakes lighting into seven textures, writes `public/scene/booth.glb` and `src/scene/anchors.json`. About three minutes with `-- --quick` (half-size textures, for trying things), much longer without.
   - `blender/clip.py`: cuts the talk clip for the booth screen into `public/media/talk-clip.mp4`.
+  - `blender/case.py`: reads the real Joybeam case from the 3MF print file in `media/Joybeam/` (`booth.py` uses it; needs `media/` present to bake).
+  - `blender/memes.py`: turns the Joybeam GIFs in `media/` into small silent clips in `blender/out/memes/`. Look at every one before copying it to `public/media/memes/`; the device screens shuffle `1.mp4` to `10.mp4` (`CLIPS` in `display.ts`).
   - `blender/poster.py`: turns a rendered still into a web JPEG (`booth-960.jpg`, the plain page's picture, from the `home` still).
 - After changing `blender/booth.py`: re-run `bake.py`, build, run `poster.mjs`, build again, run the full check. Re-render the `home` still and `booth-960.jpg` if the booth looks different.
 
 ## How the 3D fits together
 
-- `src/boot.ts` decides who gets 3D: WebGL 2, a window at least 900 px wide, no reduced-motion preference, no data saver. Everyone else gets the plain page with nothing extra downloaded. `?plain` forces the plain page for that one load.
+- `src/boot.ts` decides who gets 3D: WebGL 2, no reduced-motion preference, no data saver. Phones get it too (Michael, 2026-12-29: the reference works on a phone, so must this). Everyone else gets the plain page with nothing extra downloaded. `?plain` forces the plain page for that one load.
+- Phones: on an upright screen the view angle is capped and the camera steps back instead (`STEP_BACK` in `main.ts`); at the booth it steps back only part of the way and dragging looks left and right. A drag is never a tap. Phone styles are the `max-width: 700px` block in `style.css`; rules there need the `.stage` prefix to beat `.stage button`.
 - Nothing is stored between visits: no cookie, no localStorage. An earlier version remembered "plain" and people got stuck in it. The booth has a "Text version" button and the text version has a "Back to the booth" button; both are instant.
 - With 3D, the booth fills the window (`.stage`, fixed) and the plain page underneath is hidden. On top of the picture there is only: one line and two buttons in the aisle, a back button, sound and text-version buttons, and a caption for the picked item. Keep it that way; Michael's note on the first version was "too much like a web page".
 - Three levels: `aisle` (title card), `booth` (look around, pick things), `focus` (the camera has gone to one item, caption up). Escape, the back button, the wheel and a click on nothing all step back one level. `stage.dataset.shot` is the level once the camera has arrived, `moving` before.
 - The booth is unlit in the browser. All light is baked into the textures in Blender with the same AgX look as the stills. Lettering is real geometry in a flat colour (`flat_*` materials; `glow_*` ones are the lit sign and are drawn brighter than white so they bloom).
-- One mesh per group in the GLB: `static`, `truss`, `props`, `bell`, `badge_0` to `badge_4` (same order as `content.jobs`), `boxes`, `todo`, `floor`, `floor_far`, `hall`, `hallprops`, and bare rectangles the page draws on: `booth_screen`, `joy_screen`, `badge_face_0` to `badge_face_4`. A group with lettering loads as a group of meshes, so use `materialsOf()` from `items.ts`, never `mesh.material`.
+- One mesh per group in the GLB: `static`, `truss`, `props`, `bell`, `badge_0` to `badge_4` (same order as `content.jobs`), `boxes`, `todo`, `floor`, `floor_far`, `hall`, `hallprops`, and bare rectangles the page draws on: `booth_screen`, `joy_screen_0` to `joy_screen_2`, `badge_face_0` to `badge_face_4`. The Joybeam devices are `joy_0` to `joy_2`. A group with lettering loads as a group of meshes, so use `materialsOf()` from `items.ts`, never `mesh.material`.
 - `src/scene/anchors.json` is written by `bake.py`: camera stops (`CAMS` in `booth.py`), where the screens and badges are, where the lights are. The page reads positions from it and hard-codes none.
-- One module per object in `src/scene/objects/`: `screen`, `badges`, `boxes` (both cartons), `cards`, `bell`, `display`, and `air` (light beams and dust; nothing to pick). They talk through events (`show`, `stop`, `ended`, `sound`, `ring`) and never import each other. `src/scene/items.ts` describes each item once, for the caption and the booth screen.
+- One module per object in `src/scene/objects/`: `screen`, `badges`, `boxes` (both cartons), `cards`, `bell`, `display` (the three Joybeam devices), and `air` (light beams and dust; nothing to pick). They talk through events (`show`, `stop`, `ended`, `sound`, `ring`) and never import each other. `src/scene/items.ts` describes each item once, for the caption and the booth screen.
 - Every pickable gets a real button placed over it (`.spot`). It is a small pulsing dot until the visitor has picked something, and it is how keyboard and screen-reader users reach the object. `ctx.pick()` makes it; add nothing by hand.
 - Bloom (`UnrealBloomPass`) turns itself off after three seconds under 40 fps. `?fx` keeps it on, `?nofx` starts without it, `?fps` shows a frame counter.
 
@@ -73,3 +76,8 @@ Personal site for Michael Patterson. Concept, scope and open questions are in `P
 
 - GitHub Pages, built by `.github/workflows/deploy.yml` on every push to `main`. `public/CNAME` sets the domain. DNS stays at GoDaddy.
 - So a push to `main` is a deploy. Ask Michael before pushing, as before.
+
+## Joybeam devices: where this is going
+
+- Now: the three devices shuffle the clips in `public/media/memes/`, loaded only after the booth is up. Click one for the next meme.
+- Goal (Michael, 2026-12-29): a visitor turns on the mic and a device reacts the way joybeam.ai does. Not built. What was learned from the joybeam.ai code (`C:\Users\Nerdy\workspace\joybeam.ai`, read-only from here): there is no guest mode, the API only accepts its own origins, and memes arrive over a socket tied to an account's device. So this site cannot do it alone; it needs a change on the joybeam.ai side first (a guest/demo endpoint with its own caps, or an embeddable page). Do not ship anything that spends a real account's quota or puts a device id in this public repo.

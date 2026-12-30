@@ -19,7 +19,7 @@ export function boxes(): SceneModule {
         if (!object || !venture) return;
         // only the baked surfaces brighten; the lettering stays as it is
         piles[i] = { name, materials: materialsOf<MeshBasicMaterial>(object).filter((m) => m.map), glow: 1, target: 1 };
-        c.pick(object, venture.name);
+        c.pick(object, venture.name, [c.anchors.boxes.center, c.anchors.todo.center][i]);
       });
     },
     frame(_t, dt) {

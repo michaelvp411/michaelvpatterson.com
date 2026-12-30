@@ -14,7 +14,6 @@ try {
 function wants3d(): boolean {
   if (params.has("plain")) return false;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-  if (!matchMedia("(min-width: 900px) and (min-height: 520px)").matches) return false; // phones get the plain page
   if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false;
   try {
     return !!document.createElement("canvas").getContext("webgl2");
@@ -48,7 +47,7 @@ if (wants3d()) {
   <button type="button" class="hud-back">&larr; Back to the aisle</button>
   <div class="hud-spots"></div>
   <section class="caption" aria-live="polite" aria-label="Selected item" hidden></section>
-  <p class="hud-hint">Look around. Click anything that catches your eye.</p>
+  <p class="hud-hint">${matchMedia("(pointer: coarse)").matches ? "Drag to look around. Tap anything." : "Look around. Click anything that catches your eye."}</p>
 </div>
 <div class="stage-corner">
   <button type="button" class="hud-sound" aria-pressed="false">Sound off</button>

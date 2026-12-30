@@ -15,7 +15,7 @@ Michael Patterson has no personal site. A stranger who hears his name (after the
 
 1. Within 10 seconds, without interacting, a visitor can read his name, a one-line description, and see the talk and Joybeam. In the booth the name and description are the lit sign on the wall, and they are also one small line of HTML under the picture.
 2. A visitor can describe the site the next day ("the dark trade show hall with one booth still lit").
-3. The plain site stands alone: all content reachable with no WebGL, no JavaScript, reduced motion, on a phone, and by search engines.
+3. The plain site stands alone: all content reachable with no WebGL, no JavaScript, reduced motion, and by search engines. Phones get the booth, with the text version one tap away.
 4. Budgets: plain page under 200 KB; 3D scene under 8 MB before interactive; 60 fps on a normal laptop.
 5. Every fact on the site traces to a source Michael supplied. Anything missing shows as a visible TODO.
 
@@ -27,7 +27,7 @@ A trade show floor after closing time: a dark, open hall with one demo booth sti
 |---|---|---|
 | Booth screen | Plays what the visitor picks. Default: the talk | Core |
 | Badges on a hook | Past jobs | Core |
-| Counter display | Joybeam, reacting to what the visitor does | Core |
+| Joybeam devices (the real case, in three colours: one on the counter, two on the boxes) | Joybeam. Screens shuffle Joybeam's own meme clips; the counter one also reacts to what the visitor does. Goal: turn on the mic and it reacts like joybeam.ai | Core |
 | Joybeam boxes on the floor | Joybeam | Core |
 | Sealed carton beside them | The trading bot: a visible TODO | Core |
 | Card holder on the counter | The one action: connect on socials | Core |
@@ -80,6 +80,7 @@ Awards that may be shown: SE of the Year 2025 (Coder), President's Club (Okta), 
 ## Resolved
 
 - 2026-12-29: Michael on the first live version: "too much like a web page", "models look a little weak", and going back to the aisle left him unable to get back in. The booth was rebuilt: it fills the window, the page text is gone from on top of it, the camera flies to each object, the booth has its own truss and lights, and no choice is stored between visits. The text version is one button away.
+- 2026-12-29: phones get the 3D booth too. The generic display cube is replaced by the real Joybeam case from Michael's print file, and the screens shuffle his GIFs. Mic-driven memes are the goal but need work on joybeam.ai first (no guest access exists there today).
 - 2026-12-29: no stage and no lit hall. The booth stands alone in darkness; the opening shot is wide from the aisle and the camera zooms in to the booth.
 - 2026-12-29: the cardboard swag stack is replaced by Joybeam mailer boxes, textured from the packaging dielines Michael supplied in `media/`.
 - Trading bot is filler for now. No other ventures are listed yet.

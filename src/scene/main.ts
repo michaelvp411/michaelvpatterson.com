@@ -59,6 +59,13 @@ function shotFor(item: Item): Pose {
     const look = new Vector3().fromArray(b.center);
     return { pos: look.clone().add(new Vector3(0.04, 0.02, 0.68)), look, lens: 34 };
   }
+  if (item.device !== undefined) {
+    // right up to the device, square on to its screen
+    const j = anchors.joys[item.device];
+    const look = new Vector3().fromArray(j.center);
+    const normal = new Vector3().fromArray(j.right).cross(new Vector3().fromArray(j.up));
+    return { pos: look.clone().addScaledVector(normal, 0.5).add(new Vector3(0, 0.04, 0)), look, lens: 32 };
+  }
   if (item.index === 0) return SHOTS.boxes;
   const look = new Vector3().fromArray(anchors.todo.center);
   return { pos: look.clone().add(new Vector3(-0.35, 0.75, 1.35)), look, lens: 32 };
@@ -124,8 +131,11 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     root,
     content,
     anchors,
-    pick: (object, label) =>
-      pickable.push({ object, owner: mounting, label, center: new Box3().setFromObject(object).getCenter(new Vector3()) }),
+    pick: (object, label, center) =>
+      pickable.push({
+        object, owner: mounting, label,
+        center: center ? new Vector3().fromArray(center) : new Box3().setFromObject(object).getCenter(new Vector3()),
+      }),
     on: (event, fn) => ((listeners[event] ??= []) as unknown[]).push(fn),
     emit: (event, data) => listeners[event]?.forEach((fn) => fn(data)),
   };
@@ -205,6 +215,11 @@ export async function start(stage: HTMLElement): Promise<Booth> {
   const LIFT = 0.13; // share of the window height
   let lift = 0;
   let idle = 1;
+  let pull = 1;
+  const lookTarget = new Vector2();
+  const MAX_HALF_V = (38 * Math.PI) / 180;
+  const STEP_BACK: Record<Level, number> = { aisle: 1.05, booth: 1.3, focus: 1.8 }; // at most this many times further
+  let narrowSubject = false; // a badge fits an upright phone as it is
 
   function go(next: Pose, seconds: number, walk = false) {
     from.pos.copy(now.pos);
@@ -222,12 +237,24 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     now.pos.lerpVectors(from.pos, to.pos, k);
     now.look.lerpVectors(from.look, to.look, k);
     now.lens = from.lens + (to.lens - from.lens) * k;
-    // Fit: wide windows see more at the sides, narrow ones more above and below. Nothing is ever cropped.
+    // Fit: wide windows see more at the sides, narrow ones more above and below.
+    // A tall window (a phone held upright) would need an absurdly wide angle to fit the whole width, so the
+    // angle is capped and the camera steps back instead: all the way in the aisle, part of the way at the
+    // booth, where dragging looks left and right.
     const a = camera.aspect;
-    camera.fov = (Math.atan(a >= 16 / 9 ? 10.125 / now.lens : 18 / now.lens / a) * 2 * 180) / Math.PI;
+    const design = 18 / now.lens; // tan of half the horizontal angle the shot was framed for
+    let halfV = Math.atan(a >= 16 / 9 ? 10.125 / now.lens : design / a);
+    let back = 1;
+    if (halfV > MAX_HALF_V) {
+      halfV = MAX_HALF_V;
+      back = Math.min(design / (Math.tan(halfV) * a), level === "focus" && narrowSubject ? 1.1 : STEP_BACK[level]);
+    }
+    pull += (back - pull) * Math.min(1, dt * 3);
+    camera.fov = (halfV * 2 * 180) / Math.PI;
+    now.pos.sub(now.look).multiplyScalar(pull).add(now.look);
 
     // the view turns a little with the pointer, more once you are standing at the booth
-    reach.lerp(new Vector2(...LOOK[level]), Math.min(1, dt * 2));
+    reach.lerp(lookTarget.set(...LOOK[level]).multiplyScalar(a < 1 && level === "booth" ? 2.4 : 1), Math.min(1, dt * 2));
     dir.subVectors(now.look, now.pos);
     const distance = dir.length();
     dir.normalize();
@@ -244,7 +271,7 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     if (walking && travel < 1) camera.position.y += Math.abs(Math.sin(k * Math.PI * 5)) * 0.022 * Math.sin(travel * Math.PI);
     camera.lookAt(dir.multiplyScalar(distance).add(camera.position));
     // with a caption up, the subject sits a little higher in the frame, clear of the words
-    lift += ((level === "focus" ? LIFT : 0) - lift) * Math.min(1, dt * 2.5);
+    lift += ((level === "focus" ? (a < 1 ? LIFT * 1.5 : LIFT) : 0) - lift) * Math.min(1, dt * 2.5);
     const { clientWidth: w, clientHeight: h } = stage;
     camera.setViewOffset(w, h, 0, Math.round(lift * h), w, h);
     camera.updateProjectionMatrix();
@@ -305,7 +332,7 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     stage.dataset.level = next;
     intro.hidden = next !== "aisle";
     hud.hidden = next === "aisle";
-    back.textContent = next === "focus" ? "\u2190 Back to the booth" : "\u2190 Back to the aisle";
+    back.innerHTML = `\u2190 Back<span> to the ${next === "focus" ? "booth" : "aisle"}</span>`;
     tip.hidden = true;
   }
 
@@ -349,6 +376,7 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     hud.classList.add("is-picked");
     sound.tick();
     setLevel("focus");
+    narrowSubject = item.kind === "job" || (item.kind === "venture" && item.device !== undefined);
     go(shotFor(item), 1.5);
     const card = describe(item, content);
     const links = card.links
@@ -363,6 +391,7 @@ ${card.sub ? `<p class="cap-sub">${esc(card.sub)}</p>` : ""}
 ${card.lines.map((n) => `<p class="cap-line">${esc(n)}</p>`).join("")}
 ${card.todo ? `<p class="cap-todo"><strong>TODO</strong> ${esc(card.todo)}</p>` : ""}
 ${card.clip ? `<p class="cap-now">Playing on the screen${soundOn ? "" : ", muted. Turn the sound on to hear it"}.</p>` : ""}
+${item.kind === "venture" && item.device !== undefined ? `<p class="cap-now">Tap the screen for the next meme.</p>` : ""}
 ${links ? `<ul class="cap-links">${links}</ul>` : ""}`;
     caption.hidden = false;
     if (opener) caption.querySelector<HTMLElement>("h2")!.focus({ preventScroll: true });
@@ -404,9 +433,25 @@ ${links ? `<ul class="cap-links">${links}</ul>` : ""}`;
     if (p) p.owner.input({ type: "hover", object: p.object });
     hovered = p;
   }
+  // Touch: drag to look around. The view stays where it was left; a drag is not a tap.
+  let down: { x: number; y: number } | null = null;
+  let dragged = false;
+  canvas.addEventListener("pointerdown", (e) => {
+    down = { x: e.clientX, y: e.clientY };
+    dragged = false;
+  });
+  addEventListener("pointerup", () => (down = null));
+  addEventListener("pointercancel", () => (down = null));
   canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") {
+      if (!down) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) dragged = true;
+      pointer.x = Math.max(-1, Math.min(1, pointer.x - (e.movementX / stage.clientWidth) * 2.4));
+      pointer.y = Math.max(-1, Math.min(1, pointer.y + (e.movementY / stage.clientHeight) * 2));
+      return;
+    }
     const p = hit(e);
-    if (e.pointerType !== "touch") pointer.copy(ndc);
+    pointer.copy(ndc);
     hover(p);
     canvas.style.cursor = p || level === "aisle" ? "pointer" : "";
     tip.hidden = !p;
@@ -416,12 +461,14 @@ ${links ? `<ul class="cap-links">${links}</ul>` : ""}`;
       tip.style.transform = `translate(${e.clientX - r.left + 16}px, ${e.clientY - r.top + 18}px)`;
     }
   });
-  canvas.addEventListener("pointerleave", () => {
+  canvas.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "touch") return;
     pointer.set(0, 0);
     hover(null);
     tip.hidden = true;
   });
   canvas.addEventListener("click", (e) => {
+    if (dragged) return;
     if (level === "aisle") return enter();
     const p = hit(e);
     opener = null; // pointer users keep their place; focus stays put

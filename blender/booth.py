@@ -21,13 +21,14 @@ import random
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
 
 GROUP = ["static"]
-ANCHORS = {"badges": [], "lights": [], "exits": []}
+ANCHORS = {"badges": [], "lights": [], "exits": [], "joys": []}
+sys.path.insert(0, HERE)
 
 WARM = (1.0, 0.66, 0.36)
 COOL = (0.55, 0.72, 1.0)
@@ -298,6 +299,47 @@ def mailer(name, loc, rot, mats, lid_open=None):
     return root
 
 
+CASE = {}
+
+
+def joybeam_device(index, base, a, material, M):
+    """A Joybeam on its base at `base`, its screen facing the aisle, turned `a` radians towards the left.
+
+    The case is a wedge: flat back, the screen on the sloping front, thick end down. In the print file
+    the thick end is +Z and the screen is the +Y face, so it is turned over about Y to stand up.
+    """
+    import case
+    if "mesh" not in CASE:
+        src = case.load_case("joy_case_src")
+        src.data.transform(Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Identity(4))
+        src.data.transform(Matrix.Translation((0, 0, 0.068)))
+        CASE["mesh"] = src.data
+        bpy.data.objects.remove(src)
+    rz = math.pi - a  # the screen (+Y in the case) turns to face -Y, then a little to the left
+    o = bpy.data.objects.new(f"joy_case_{index}", CASE["mesh"].copy())
+    bpy.context.collection.objects.link(o)
+    o["group"] = f"joy_{index}"
+    o.location, o.rotation_euler = base, (0, 0, rz)
+    dec = o.modifiers.new("decimate", "DECIMATE")
+    dec.ratio = 0.14
+    o.data.materials.append(material)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    # the screen: on the sloping face, 150 x 81 mm
+    rot = Matrix.Rotation(rz, 3, "Z")
+    slope = 0.3118
+    normal = rot @ Vector((0, 1, slope)).normalized()
+    up = rot @ Vector((0, -slope, 1)).normalized()
+    right = rot @ Vector((-1, 0, 0))
+    centre = Vector(base) + rot @ Vector((0, 0.0128, 0.068)) + normal * 0.0008
+    ANCHORS["joys"].append(dict(center=tuple(centre), right=tuple(right), up=tuple(up), hw=0.075, hh=0.0405))
+    GROUP[0], keep = "joy_glow", GROUP[0]  # lights the bake; the page draws the live screen
+    quad(f"joy_face_{index}", [centre - right * 0.075 - up * 0.0405, centre + right * 0.075 - up * 0.0405,
+                               centre + right * 0.075 + up * 0.0405, centre - right * 0.075 + up * 0.0405],
+         (0, 0, 1, 1), M["joy"])
+    GROUP[0] = keep
+
+
 def aim(obj, target):
     d = Vector(target) - obj.location
     obj.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
@@ -363,7 +405,8 @@ def par_can(pos, target, M, on, watts=0.0, color=WARM, angle=40, cone=True):
 def build():
     random.seed(7)
     ANCHORS.clear()
-    ANCHORS.update(badges=[], lights=[], exits=[])
+    ANCHORS.update(badges=[], lights=[], exits=[], joys=[])
+    CASE.clear()
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
     M = {
@@ -395,7 +438,10 @@ def build():
         "screen": mat("screen", (0, 0, 0), rough=0.2, emit=(0.04, 0.10, 0.32), strength=1.6),
         "glyph": mat("glyph", (0, 0, 0), emit=(1.0, 0.95, 0.88), strength=5.0),
         "amber": mat("amber", (0, 0, 0), emit=(1.0, 0.7, 0.25), strength=5.0),
-        "joy": mat("joybeam", (0, 0, 0), rough=0.2, emit=(1.0, 0.72, 0.18), strength=4.0),
+        "joy": mat("joybeam", (0, 0, 0), rough=0.2, emit=(0.75, 0.8, 1.0), strength=2.2),
+        "jb_yellow": mat("jb_yellow", (0.9, 0.6, 0.01), rough=0.32),
+        "jb_orange": mat("jb_orange", (1.0, 0.22, 0.015), rough=0.32),
+        "jb_purple": mat("jb_purple", (0.3, 0.09, 0.75), rough=0.32),
         "letters": mat("letters", (0.9, 0.9, 0.9), emit=(1.0, 0.86, 0.66), strength=7.0),
         "letters_sub": mat("letters_sub", (0.9, 0.9, 0.9), emit=(1.0, 0.62, 0.22), strength=5.0),
         "lightbox": mat("lightbox", (0.9, 0.9, 0.9), emit=(1.0, 0.9, 0.76), strength=0.9),
@@ -544,20 +590,13 @@ def build():
     ANCHORS["counter"] = dict(center=(CX, CY, top_z))
 
     GROUP[0] = "props"
-    # Joybeam: the small display that reacts to the room
-    a = 0.4
-    jx0, jy0 = 0.6, -1.0
-    box("joy_base", (0.15, 0.11, 0.012), (jx0, jy0, top_z + 0.006), M["plastic"], rot=(0, 0, -a), bevel=0.004)
-    box("joy_body", (0.18, 0.12, 0.18), (jx0, jy0, top_z + 0.105), M["plastic"], rot=(0, 0, -a), bevel=0.022)
-    jx, jy = jx0 - math.sin(a) * 0.061, jy0 - math.cos(a) * 0.061
-    ANCHORS["joy"] = dict(center=(jx - math.sin(a) * 0.003, jy - math.cos(a) * 0.003, top_z + 0.105),
-                          right=(math.cos(a), -math.sin(a), 0), up=(0, 0, 1), hw=0.07, hh=0.07)
-    cable("joy_cable", [(jx0 + 0.03, jy0 + 0.06, top_z + 0.03), (jx0 + 0.08, jy0 + 0.2, top_z + 0.008),
-                        (jx0 + 0.2, jy0 + 0.3, top_z + 0.006), (jx0 + 0.25, jy0 + 0.36, top_z - 0.2)], 0.004, M["rubber"])
-    GROUP[0] = "joy_glow"  # lights the bake; the page draws the live face
-    box("joy_face", (0.14, 0.002, 0.14), (jx, jy, top_z + 0.105), M["joy"], rot=(0, 0, -a), bevel=0)
-    text("joy_text", "ha.", 0.06, (jx - math.sin(a) * 0.002, jy - math.cos(a) * 0.002, top_z + 0.085), M["ink"],
-         rot=(math.radians(90), 0, -a))
+    # Joybeam devices: the real case, from the print file. One on the counter, two among the boxes.
+    joybeam_device(0, (0.62, -1.0, top_z), 0.4, M["jb_yellow"], M)
+    cable("joy_cable", [(0.66, -0.94, top_z + 0.03), (0.7, -0.8, top_z + 0.008),
+                        (0.82, -0.7, top_z + 0.006), (0.87, -0.64, top_z - 0.2)], 0.004, M["rubber"])
+    joybeam_device(1, (-1.29, -0.27, PZ + 0.001 + 5 * (BOX_H + 0.001)), 0.25, M["jb_orange"], M)
+    PURPLE_AT = (-0.02, -0.62)  # on its own two boxes, built with the others below
+    joybeam_device(2, (*PURPLE_AT, PZ + 0.001 + 2 * (BOX_H + 0.001)), 0.2, M["jb_purple"], M)
 
     GROUP[0] = "props"
     # tent card
@@ -631,10 +670,12 @@ def build():
         mailer(f"jb_stack{i}", (-1.3 + 0.012 * (i % 3), -0.25, fz + i * (BOX_H + 0.001)), (0, 0, rz), jb)
     mailer("jb_stack_b0", (-0.72, -0.42, fz), (0, 0, -0.4), jb)
     mailer("jb_stack_b1", (-0.72, -0.42, fz + BOX_H + 0.001), (0, 0, -0.15), jb, lid_open=96)
+    mailer("jb_stack_c0", (*PURPLE_AT, fz), (0, 0, 0.3), jb)
+    mailer("jb_stack_c1", (*PURPLE_AT, fz + BOX_H + 0.001), (0, 0, 0.12), jb)
     lean = math.radians(66)
     mailer("jb_propped", (-1.18, -0.92, fz + BOX_D / 2 * math.sin(lean)), (lean, 0, -0.5), jb)
     mailer("jb_open", (-0.42, -1.14, fz), (0, 0, 0.35), jb, lid_open=108)
-    ANCHORS["boxes"] = dict(center=(-0.85, -0.7, 0.3))
+    ANCHORS["boxes"] = dict(center=(-1.14, -0.98, 0.27))  # on the propped-up box: where the marker and the click go
 
     # a shipping carton they came in, flaps open, more inside
     def carton(name, loc, size, rz, material, open_=True):

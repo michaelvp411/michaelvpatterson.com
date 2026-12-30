@@ -52,12 +52,14 @@ const open = async (context, path = "") => {
   await page.screenshot({ path: ".shots/scene-2-booth.png" });
 
   const spots = await pickables(page);
-  check("eleven things to pick", spots.length === 11, spots.map((s) => s.label).join(" | "));
+  check("thirteen things to pick", spots.length === 13, spots.map((s) => s.label).join(" | "));
   const expected = {
     "The talk": "The Lethal Trifecta Is Already on Your Laptops",
     "Take a card": "Michael Patterson",
     "Ring for service": null, // toys: they react, the camera stays
-    "Poke the Joybeam": null,
+    "Joybeam, yellow": "Joybeam", // the camera goes right up to the device
+    "Joybeam, orange": "Joybeam",
+    "Joybeam, purple": "Joybeam",
   };
   for (const s of spots) {
     const before = (await pickables(page)).find((p) => p.label === s.label);
@@ -76,7 +78,7 @@ const open = async (context, path = "") => {
     await page.waitForTimeout(700);
     const got = await title(page);
     check(`click: ${s.label}`, got === want && tip === s.label, got === want ? `tip says ${tip}` : `caption says ${got}, tip says ${tip}`);
-    const shot = { "Okta": "3-badge", "Joybeam": "4-joybeam", "Trading bot": "5-todo", "Take a card": "6-cards" }[s.label.split(" \u00B7 ")[0]];
+    const shot = { "Okta": "3-badge", "Joybeam": "4-joybeam", "Joybeam, yellow": "4-device", "Joybeam, purple": "4-device-purple", "Trading bot": "5-todo", "Take a card": "6-cards" }[s.label.split(" \u00B7 ")[0]];
     if (shot) await page.screenshot({ path: `.shots/scene-${shot}.png` });
     if (s.label === "The talk") {
       await page.waitForTimeout(4000);
@@ -86,6 +88,8 @@ const open = async (context, path = "") => {
     await page.keyboard.press("Escape");
     await at(page, "booth");
   }
+  const memes = await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("/media/memes/")).length);
+  check("the Joybeam screens are playing clips", memes >= 3, `${memes} clips requested`);
   await page.click(".hud-sound");
   check("sound turns on", (await page.getAttribute(".hud-sound", "aria-pressed")) === "true");
   await page.click(".hud-sound");
@@ -175,9 +179,67 @@ const open = async (context, path = "") => {
   await page.context().close();
 }
 
-// ---------- phone, reduced motion, plain switch: all get the plain page ----------
+// ---------- phone, upright: the booth, by touch ----------
+{
+  const { page, errors } = await open(await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }));
+  await page.waitForSelector(".stage.is-ready", { timeout: SLOW });
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path: ".shots/phone-0-aisle.png" });
+  check("phone: the booth, not the plain page", (await page.locator(".stage").count()) === 1 && !(await page.locator("main").isVisible()));
+  check("phone: nothing wider than the screen", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.tap(".intro-enter");
+  await at(page, "booth");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: ".shots/phone-1-booth.png" });
+  // a drag looks around and must not count as a tap
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => client.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  await touch("touchStart", 300, 420);
+  for (let x = 300; x >= 100; x -= 20) await touch("touchMove", x, 420);
+  await touch("touchEnd", 100, 420);
+  await page.waitForTimeout(1500);
+  check("phone: dragging looks around without picking anything", (await page.getAttribute(".stage", "data-level")) === "booth");
+  await page.screenshot({ path: ".shots/phone-2-dragged.png" });
+  for (const label of ["Okta", "The talk", "Take a card"]) {
+    const spot = (await pickables(page)).find((s) => s.label.startsWith(label));
+    const onScreen = spot && spot.x > 5 && spot.x < 385 && spot.y > 60 && spot.y < 800;
+    if (onScreen) await page.touchscreen.tap(spot.x, spot.y);
+    else await page.evaluate((l) => [...document.querySelectorAll(".spot")].find((b) => b.getAttribute("aria-label").startsWith(l)).click(), label);
+    await at(page, "focus");
+    await page.waitForTimeout(label === "The talk" ? 3500 : 800);
+    const want = { "Okta": "Okta", "The talk": "The Lethal Trifecta Is Already on Your Laptops", "Take a card": "Michael Patterson" }[label];
+    check(`phone: ${label} opens${onScreen ? " by tap" : ""}`, (await title(page)) === want);
+    const overflow = await page.evaluate(() => [...document.querySelectorAll(".caption *")].some((e) => e.getBoundingClientRect().right > innerWidth + 1));
+    check(`phone: ${label} caption fits the screen`, !overflow);
+    await page.screenshot({ path: `.shots/phone-3-${label.toLowerCase().replace(/\W+/g, "-")}.png` });
+    await page.tap(".hud-back");
+    await at(page, "booth");
+  }
+  check("no console errors (phone)", errors.length === 0, errors.join(" / "));
+  await page.context().close();
+}
+
+// ---------- phone on its side ----------
+{
+  const { page, errors } = await open(await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }));
+  await page.waitForSelector(".stage.is-ready", { timeout: SLOW });
+  await page.tap(".intro-enter");
+  await at(page, "booth");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: ".shots/phone-4-landscape.png" });
+  const spot = (await pickables(page)).find((s) => s.label.startsWith("Joybeam"));
+  await page.touchscreen.tap(spot.x, spot.y);
+  await at(page, "focus");
+  await page.waitForTimeout(800);
+  check("phone on its side: tapping the boxes opens Joybeam", (await title(page)) === "Joybeam");
+  await page.screenshot({ path: ".shots/phone-5-landscape-focus.png" });
+  check("no console errors (phone on its side)", errors.length === 0, errors.join(" / "));
+  await page.context().close();
+}
+
+// ---------- reduced motion, plain switch, phone with ?plain: all get the plain page ----------
 for (const [name, options, path] of [
-  ["phone", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, ""],
+  ["phone ?plain", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, "?plain"],
   ["reduced motion", { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, ""],
   ["?plain", { viewport: { width: 1440, height: 900 } }, "?plain"],
 ]) {
@@ -194,7 +256,7 @@ for (const [name, options, path] of [
   const stage = await page.locator(".stage").count();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   check(`${name}: plain page, no 3D files, under 200 KB`, stage === 0 && bytes < 200e3 && !files.some((f) => /glb|main-/.test(f)) && !overflow, `${(bytes / 1e3).toFixed(0)} KB`);
-  if (name === "phone") await page.screenshot({ path: ".shots/phone-full.png", fullPage: true });
+  if (name === "phone ?plain") await page.screenshot({ path: ".shots/phone-full.png", fullPage: true });
   await context.close();
 }
 

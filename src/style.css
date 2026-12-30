@@ -176,6 +176,27 @@ footer.site p { margin: 0; padding-top: 1.5rem; border-top: 1px solid var(--line
 
 .stage-tip { position: absolute; top: 0; left: 0; z-index: 4; padding: 0.3rem 0.6rem; border-radius: 0.3rem; background: rgba(8, 7, 6, 0.9); border: 1px solid rgba(255, 180, 84, 0.5); color: var(--text); font: 0.8125rem var(--mono); white-space: nowrap; pointer-events: none; }
 .stage[data-fps]::after { content: attr(data-fps) " fps"; position: absolute; right: 1.75rem; bottom: 1rem; z-index: 4; color: var(--lamp); font: 0.8125rem var(--mono); }
+/* phones */
+@media (max-width: 700px) {
+  .stage .intro { padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+  .stage .intro-kicker { font-size: 0.6875rem; letter-spacing: 0.14em; }
+  .stage .intro-name, .intro-tag { display: block; font-size: 0.8125rem; letter-spacing: 0.16em; }
+  .stage .intro-tag::before { content: none; }
+  .stage .intro-tag { margin-top: 0.3rem; }
+  .stage .hud-back { top: max(0.75rem, env(safe-area-inset-top)); left: 0.75rem; font-size: 0.8125rem; padding: 0.45rem 0.8rem; }
+  .stage .stage-corner { top: max(0.75rem, env(safe-area-inset-top)); right: 0.75rem; gap: 0.35rem; }
+  .stage .stage-corner button { font-size: 0.75rem; padding: 0.45rem 0.7rem; }
+  .stage .hud-hint { bottom: max(1.5rem, env(safe-area-inset-bottom)); font-size: 0.6875rem; padding: 0 1rem; }
+  .stage .hud-back span { display: none; }
+  .stage .intro-go button { font-size: 0.9375rem; }
+  .stage .caption { padding: 4rem 1.1rem max(1.5rem, env(safe-area-inset-bottom)); }
+  .stage .caption h2 { font-size: 1.5rem; }
+  .stage .cap-sub { font-size: 1rem; }
+  .stage .cap-line { font-size: 0.9375rem; line-height: 1.45; }
+  .stage .cap-links a { padding: 0.45rem 0.8rem; font-size: 0.875rem; }
+  .stage .cap-links span { display: none; }
+}
+@media (pointer: coarse) { .stage-tip { display: none; } }
 .return-booth { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 5; padding: 0.7rem 1.1rem; border: 1px solid var(--lamp); border-radius: 2rem; background: var(--lamp); color: var(--lamp-ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.6); }
 .return-booth[hidden] { display: none; }
 
