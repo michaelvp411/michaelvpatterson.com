@@ -1,6 +1,6 @@
 # PRD: michaelvpatterson.com
 
-Status: all four phases built 2026-12-29. Hosting: GitHub Pages, set up in the repo; Pages and DNS still to be switched on by Michael. Sources: interview (2026-12-29), `media/2027Michael Patterson Resume.docx`, getjoybeam.com, joybeam.ai, the talk's YouTube page.
+Status: all four phases built and live at michaelvpatterson.com (GitHub Pages) on 2026-12-29. A second, more immersive version of the booth was built the same day on the local `immersive` branch and is waiting for Michael's approval before it is pushed. Sources: interview (2026-12-29), `media/2027Michael Patterson Resume.docx`, getjoybeam.com, joybeam.ai, the talk's YouTube page.
 
 ## Problem
 
@@ -13,7 +13,7 @@ Michael Patterson has no personal site. A stranger who hears his name (after the
 
 ## Success criteria
 
-1. Within 10 seconds, without interacting, a visitor can read his name, a one-line description, and see the talk and Joybeam. This text is plain HTML over the scene, never only inside the 3D.
+1. Within 10 seconds, without interacting, a visitor can read his name, a one-line description, and see the talk and Joybeam. In the booth the name and description are the lit sign on the wall, and they are also one small line of HTML under the picture.
 2. A visitor can describe the site the next day ("the dark trade show hall with one booth still lit").
 3. The plain site stands alone: all content reachable with no WebGL, no JavaScript, reduced motion, on a phone, and by search engines.
 4. Budgets: plain page under 200 KB; 3D scene under 8 MB before interactive; 60 fps on a normal laptop.
@@ -21,14 +21,18 @@ Michael Patterson has no personal site. A stranger who hears his name (after the
 
 ## Concept
 
-A trade show floor after closing time: a dark, open hall with one demo booth still lit. Open hall and fixed camera, not an enclosed room or a desk. Mood is quiet, warm booth light against the dark, dry humor. The dark, single-spotlight look is an aesthetic only; stand-up comedy is not mentioned anywhere.
+A trade show floor after closing time: a dark, open hall with one demo booth still lit. An open hall, not an enclosed room or a desk. The booth fills the window with almost nothing on top of it: the visitor walks up from the aisle, looks around, and the camera goes to whatever they pick. The words for each thing are on the thing itself (badge faces, the screen, the light box), with a short caption under the picture. Mood is quiet, warm booth light against the dark, dry humor. The dark, single-spotlight look is an aesthetic only; stand-up comedy is not mentioned anywhere.
 
 | Object | Content | Priority |
 |---|---|---|
 | Booth screen | Plays what the visitor picks. Default: the talk | Core |
 | Badges on a hook | Past jobs | Core |
-| Counter display | Joybeam | Core |
-| Joybeam boxes on the floor | Ventures, led by Joybeam | Core |
+| Counter display | Joybeam, reacting to what the visitor does | Core |
+| Joybeam boxes on the floor | Joybeam | Core |
+| Sealed carton beside them | The trading bot: a visible TODO | Core |
+| Card holder on the counter | The one action: connect on socials | Core |
+| Lit name sign and light box | Name, one-line description, the lede | Core |
+| Service bell | Nothing. Nobody comes | Delight |
 
 ## Content in scope
 
@@ -75,6 +79,7 @@ Awards that may be shown: SE of the Year 2025 (Coder), President's Club (Okta), 
 
 ## Resolved
 
+- 2026-12-29: Michael on the first live version: "too much like a web page", "models look a little weak", and going back to the aisle left him unable to get back in. The booth was rebuilt: it fills the window, the page text is gone from on top of it, the camera flies to each object, the booth has its own truss and lights, and no choice is stored between visits. The text version is one button away.
 - 2026-12-29: no stage and no lit hall. The booth stands alone in darkness; the opening shot is wide from the aisle and the camera zooms in to the booth.
 - 2026-12-29: the cardboard swag stack is replaced by Joybeam mailer boxes, textured from the packaging dielines Michael supplied in `media/`.
 - Trading bot is filler for now. No other ventures are listed yet.

@@ -8,7 +8,7 @@ import { describe, type Card } from "../items.ts";
 import type { Ctx, Item, SceneModule } from "../types.ts";
 
 const W = 1024;
-const H = 588; // the screen is 1.22 m by 0.70 m
+const H = 576; // the screen is 1.46 m by 0.82 m
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const BLUE = "#2f61b6";
 const AMBER = "#ffcf7a";
@@ -25,7 +25,9 @@ export function screen(): SceneModule {
   let g: CanvasRenderingContext2D;
   let video: HTMLVideoElement | null = null;
   let playing = false;
+  let tick = 0;
   let soundOn = false;
+  let showing = false; // a card or a clip is up
 
   /** Draws wrapped text and returns the y of the last line. */
   function wrap(text: string, x: number, y: number, maxWidth: number, lineHeight: number): number {
@@ -42,7 +44,7 @@ export function screen(): SceneModule {
     return y;
   }
 
-  function drawIdle() {
+  function drawIdle(sweep = 0) {
     const { talk } = ctx.content;
     g.fillStyle = BLUE;
     g.fillRect(0, 0, W, H);
@@ -56,6 +58,14 @@ export function screen(): SceneModule {
     g.fillRect(84, y + 50, 420, 10);
     g.font = `600 26px ${FONT}`;
     g.fillText("\u25B6  PLAY", W - 220, H - 60);
+    // a slow sweep, so the idle screen is not a still picture
+    const x = ((sweep * 0.12) % 1.4) * W - 200;
+    const shine = g.createLinearGradient(x, 0, x + 200, 0);
+    shine.addColorStop(0, "rgba(255,255,255,0)");
+    shine.addColorStop(0.5, "rgba(255,255,255,0.07)");
+    shine.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = shine;
+    g.fillRect(x, 0, 200, H);
     texture.needsUpdate = true;
   }
 
@@ -101,6 +111,7 @@ export function screen(): SceneModule {
 
   function idle() {
     playing = false;
+    showing = false;
     video?.pause();
     drawIdle();
   }
@@ -128,6 +139,7 @@ export function screen(): SceneModule {
 
   function show(item: Item) {
     const card = describe(item, ctx.content);
+    showing = true;
     if (card.clip) return play(card.clip);
     playing = false;
     video?.pause();
@@ -156,8 +168,12 @@ export function screen(): SceneModule {
         if (video) video.muted = !on;
       });
     },
-    frame() {
+    frame(t) {
       if (playing && video && video.readyState >= 2) drawVideo(video);
+      else if (!showing && Math.floor(t * 20) !== tick) {
+        tick = Math.floor(t * 20);
+        drawIdle(t);
+      }
     },
     input(e) {
       if (e.type === "click") ctx.emit("show", { kind: "talk" });

@@ -14,9 +14,13 @@ const check = (name, ok, detail = "") => {
   if (!ok) failed++;
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`);
 };
-const title = (page) => page.locator(".hud-panel h2").textContent({ timeout: 2000 }).catch(() => null);
+const SLOW = 120000; // the test browser draws in software
+const title = (page) => page.locator(".caption h2").textContent({ timeout: 2000 }).catch(() => null);
 const pickables = (page) => page.evaluate(() => document.querySelector(".stage").__pickables());
-const open = async (context) => {
+const at = (page, shot) => page.waitForSelector(`.stage[data-shot="${shot}"]`, { timeout: SLOW });
+const focusName = (page) =>
+  page.evaluate(() => (document.activeElement?.getAttribute("aria-label") || document.activeElement?.textContent || "").trim().slice(0, 60));
+const open = async (context, path = "") => {
   const page = await context.newPage();
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -26,7 +30,7 @@ const open = async (context) => {
     if (r.url().includes("/media/")) return;
     try { bytes += (await r.body()).length; } catch {}
   });
-  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.goto(url + path, { waitUntil: "domcontentloaded" });
   return { page, errors, bytes: () => bytes };
 };
 
@@ -35,41 +39,88 @@ const open = async (context) => {
   const { page, errors, bytes } = await open(await browser.newContext({ viewport: { width: 1440, height: 900 } }));
   await page.waitForSelector(".stage-poster");
   await page.screenshot({ path: ".shots/scene-0-poster.png" });
-  await page.waitForSelector(".stage.is-live", { timeout: 60000 });
-  await page.waitForTimeout(1800);
-  await page.screenshot({ path: ".shots/scene-1-wide.png" });
+  await page.waitForSelector(".stage.is-ready", { timeout: SLOW });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: ".shots/scene-1-aisle.png" });
   check("loads under 8 MB before interactive", bytes() < 8e6, `${(bytes() / 1e6).toFixed(2)} MB`);
+  check("the booth fills the window and the page does not scroll", await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
 
-  await page.click(".stage-canvas", { position: { x: 900, y: 500 } });
-  await page.waitForSelector('.stage[data-shot="close"]', { timeout: 30000 });
-  check("clicking the scene zooms in", await page.locator(".hud-back").isVisible());
-  await page.screenshot({ path: ".shots/scene-2-close.png" });
+  await page.click(".stage-canvas", { position: { x: 720, y: 400 } });
+  await at(page, "booth");
+  check("clicking the scene walks up to the booth", await page.locator(".hud-back").isVisible());
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: ".shots/scene-2-booth.png" });
 
   const spots = await pickables(page);
-  check("eight things to pick", spots.length === 8, spots.map((s) => s.label).join(" | "));
-  const expected = { "The talk": "The Lethal Trifecta Is Already on Your Laptops", "Joybeam": "Joybeam", "Joybeam, reacting": "Joybeam" };
+  check("eleven things to pick", spots.length === 11, spots.map((s) => s.label).join(" | "));
+  const expected = {
+    "The talk": "The Lethal Trifecta Is Already on Your Laptops",
+    "Take a card": "Michael Patterson",
+    "Ring for service": null, // toys: they react, the camera stays
+    "Poke the Joybeam": null,
+  };
   for (const s of spots) {
-    await page.mouse.move(s.x, s.y);
-    await page.waitForTimeout(700); // let the pointer drift settle
+    const before = (await pickables(page)).find((p) => p.label === s.label);
+    await page.mouse.move(before.x, before.y);
+    await page.waitForTimeout(900); // let the view settle under the pointer
     const tip = await page.locator(".stage-tip").textContent();
     const now = (await pickables(page)).find((p) => p.label === s.label);
     await page.mouse.click(now.x, now.y);
-    await page.waitForTimeout(500);
-    const want = expected[s.label] ?? s.label.split(" \u00B7 ")[0];
-    const got = await title(page);
-    check(`click: ${s.label}`, got === want && tip === s.label, got === want ? "" : `panel says ${got}, tip says ${tip}`);
-    if (s.label.startsWith("Okta")) await page.screenshot({ path: ".shots/scene-3-job.png" });
-    if (s.label === "Joybeam") await page.screenshot({ path: ".shots/scene-4-joybeam.png" });
-    if (s.label === "The talk") {
-      await page.waitForTimeout(3000);
-      await page.screenshot({ path: ".shots/scene-5-talk.png" });
+    const want = s.label in expected ? expected[s.label] : s.label.split(" \u00B7 ")[0];
+    if (want === null) {
+      await page.waitForTimeout(600);
+      check(`click: ${s.label}`, tip === s.label && (await page.getAttribute(".stage", "data-level")) === "booth", `tip says ${tip}`);
+      continue;
     }
+    await at(page, "focus");
+    await page.waitForTimeout(700);
+    const got = await title(page);
+    check(`click: ${s.label}`, got === want && tip === s.label, got === want ? `tip says ${tip}` : `caption says ${got}, tip says ${tip}`);
+    const shot = { "Okta": "3-badge", "Joybeam": "4-joybeam", "Trading bot": "5-todo", "Take a card": "6-cards" }[s.label.split(" \u00B7 ")[0]];
+    if (shot) await page.screenshot({ path: `.shots/scene-${shot}.png` });
+    if (s.label === "The talk") {
+      await page.waitForTimeout(4000);
+      await page.screenshot({ path: ".shots/scene-7-talk.png" });
+    }
+    if (s.label === "Trading bot") check("the missing venture shows a visible TODO", (await page.locator(".cap-todo").count()) === 1);
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(200);
+    await at(page, "booth");
   }
   await page.click(".hud-sound");
   check("sound turns on", (await page.getAttribute(".hud-sound", "aria-pressed")) === "true");
   await page.click(".hud-sound");
+
+  // The bug Michael hit: go back to the aisle, then get in again. Three ways in.
+  await page.click(".hud-back");
+  await at(page, "aisle");
+  check("back to the aisle shows the way in again", await page.locator(".intro-enter").isVisible());
+  await page.click(".intro-enter");
+  await at(page, "booth");
+  check("in again by the button", (await page.getAttribute(".stage", "data-level")) === "booth");
+  await page.keyboard.press("Escape");
+  await at(page, "aisle");
+  await page.click(".stage-canvas", { position: { x: 300, y: 300 } });
+  await at(page, "booth");
+  check("in again by clicking the scene", (await page.getAttribute(".stage", "data-level")) === "booth");
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, 200);
+  await at(page, "aisle");
+  await page.waitForTimeout(1000);
+  await page.mouse.wheel(0, -200);
+  await at(page, "booth");
+  check("out and in again by the wheel", (await page.getAttribute(".stage", "data-level")) === "booth");
+
+  // text version and back, with nothing remembered
+  await page.click(".hud-text");
+  check("text version shows the plain page", (await page.locator("main h1").isVisible()) && !(await page.locator(".stage").isVisible()));
+  await page.screenshot({ path: ".shots/scene-8-text.png" });
+  await page.click(".return-booth");
+  check("back to the booth from the text version", (await page.locator(".stage").isVisible()) && (await page.getAttribute(".stage", "data-level")) === "booth");
+  const stored = await page.evaluate(() => Object.keys(localStorage).length + document.cookie.length);
+  check("nothing is stored between visits", stored === 0, `${stored}`);
+  await page.goto(url + "?plain", { waitUntil: "domcontentloaded" });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  check("after a visit to ?plain, the next visit is the booth again", (await page.locator(".stage").count()) === 1);
   check("no console errors (mouse)", errors.length === 0, errors.join(" / "));
   await page.context().close();
 }
@@ -77,33 +128,33 @@ const open = async (context) => {
 // ---------- desktop, keyboard only ----------
 {
   const { page, errors } = await open(await browser.newContext({ viewport: { width: 1280, height: 720 } }));
-  await page.waitForSelector(".stage.is-live", { timeout: 60000 });
-  const focusText = () => page.evaluate(() => document.activeElement?.textContent?.trim().slice(0, 40));
+  await page.waitForSelector(".stage.is-ready", { timeout: SLOW });
   let reached = false;
-  for (let i = 0; i < 12 && !reached; i++) {
+  for (let i = 0; i < 8 && !reached; i++) {
     await page.keyboard.press("Tab");
-    reached = (await focusText()) === "Step up to the booth";
+    reached = (await focusName(page)) === "Walk up to the booth";
   }
-  check("Tab reaches 'Step up to the booth'", reached);
+  check("Tab reaches 'Walk up to the booth'", reached);
   await page.keyboard.press("Enter");
-  await page.waitForSelector('.stage[data-shot="close"]', { timeout: 30000 });
-  check("Enter zooms in and focus moves to Back", (await focusText())?.includes("Back to the aisle"));
+  await at(page, "booth");
+  check("Enter walks up and focus moves to Back", (await focusName(page)).includes("Back to the aisle"), await focusName(page));
   let onDrata = false;
-  for (let i = 0; i < 12 && !onDrata; i++) {
+  for (let i = 0; i < 16 && !onDrata; i++) {
     await page.keyboard.press("Tab");
-    onDrata = (await focusText()) === "Drata";
+    onDrata = (await focusName(page)).startsWith("Drata");
   }
-  check("Tab reaches the Drata button", onDrata);
+  check("Tab reaches the Drata badge", onDrata);
+  await page.screenshot({ path: ".shots/scene-9-keyboard-focus.png" });
   await page.keyboard.press("Enter");
-  await page.waitForTimeout(400);
-  check("Enter opens Drata and focus moves to its heading", (await title(page)) === "Drata" && (await focusText()) === "Drata");
-  await page.screenshot({ path: ".shots/scene-6-keyboard.png" });
+  await at(page, "focus");
+  check("Enter opens Drata and focus moves to its heading", (await title(page)) === "Drata" && (await focusName(page)) === "Drata");
+  await page.screenshot({ path: ".shots/scene-10-keyboard.png" });
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
-  check("Escape closes the panel and returns focus", !(await page.locator(".hud-panel").isVisible()) && (await focusText()) === "Drata");
+  await at(page, "booth");
+  check("Escape steps back and returns focus to the badge", !(await page.locator(".caption").isVisible()) && (await focusName(page)).startsWith("Drata"));
   await page.keyboard.press("Escape");
-  await page.waitForSelector('.stage[data-shot="wide"]', { timeout: 30000 });
-  check("Escape again goes back to the aisle", (await focusText()) === "Step up to the booth");
+  await at(page, "aisle");
+  check("Escape again goes back to the aisle", (await focusName(page)) === "Walk up to the booth", await focusName(page));
   check("no console errors (keyboard)", errors.length === 0, errors.join(" / "));
   await page.context().close();
 }
@@ -111,17 +162,15 @@ const open = async (context) => {
 // ---------- tablet, touch ----------
 {
   const { page, errors } = await open(await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }));
-  await page.waitForSelector(".stage.is-live", { timeout: 60000 });
-  await page.tap(".stage-enter");
-  await page.waitForSelector('.stage[data-shot="close"]', { timeout: 60000 });
+  await page.waitForSelector(".stage.is-ready", { timeout: SLOW });
+  await page.tap(".intro-enter");
+  await at(page, "booth");
   const spot = (await pickables(page)).find((s) => s.label.startsWith("Deque"));
   await page.touchscreen.tap(spot.x, spot.y);
-  await page.waitForTimeout(500);
+  await at(page, "focus");
   check("tablet: tapping a badge opens it", (await title(page)) === "Deque");
-  const listRight = await page.locator(".hud-panel").evaluate((e) => e.getBoundingClientRect().right);
-  const firstBadge = Math.min(...(await pickables(page)).filter((s) => s.label.includes("\u00B7")).map((s) => s.x));
-  check("tablet: the panel does not cover the badges", listRight < firstBadge - 20, `panel ends ${Math.round(listRight)}, first badge at ${Math.round(firstBadge)}`);
-  await page.screenshot({ path: ".shots/scene-7-tablet.png" });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: ".shots/scene-11-tablet.png" });
   check("no console errors (touch)", errors.length === 0, errors.join(" / "));
   await page.context().close();
 }

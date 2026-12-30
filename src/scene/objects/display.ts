@@ -2,21 +2,22 @@
 // few words. (The real one answers with memes; these stand-ins are drawn here as text so
 // that every pixel on the site is ours to use.)
 import { CanvasTexture, Mesh, MeshBasicMaterial, SRGBColorSpace } from "three";
-import type { Ctx, SceneModule } from "../types.ts";
+import type { SceneModule } from "../types.ts";
 
 const VENTURE = 0;
 const SIZE = 256;
 const IDLE = ["ha.", "lol.", "\u2026", "nice.", "sure.", "big if true."];
 const POKED = ["ow.", "hi.", "yes?", "still here.", "that tickles."];
+const RUNG = ["nobody's here.", "ding.", "they left.", "try the cards.", "stop that."];
 
 export function display(): SceneModule {
-  let ctx: Ctx;
   let texture: CanvasTexture;
   let material: MeshBasicMaterial;
   let g: CanvasRenderingContext2D;
   let nextIdle = 7;
   let idleIndex = 0;
   let pokes = 0;
+  let rings = 0;
   let pop = 0; // 1 right after a new line, easing to 0
 
   function say(text: string) {
@@ -35,7 +36,6 @@ export function display(): SceneModule {
 
   return {
     mount(c) {
-      ctx = c;
       const mesh = c.root.getObjectByName("joy_screen") as Mesh;
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = SIZE;
@@ -47,15 +47,22 @@ export function display(): SceneModule {
       mesh.material = material;
       say(IDLE[0]);
       pop = 0;
-      c.pick(mesh, `${c.content.ventures[VENTURE].name}, reacting`);
+      c.pick(mesh, `Poke the ${c.content.ventures[VENTURE].name}`);
       c.on("show", (item) => {
-        say(item.kind === "talk" ? "shh." : item.kind === "job" ? "hired." : "that's me.");
+        say(
+          item.kind === "talk" ? "shh." : item.kind === "job" ? "hired." : item.kind === "contact" ? "call him." :
+          item.index === VENTURE ? "that's me." : "soon.",
+        );
         nextIdle = Infinity;
       });
       const rest = () => {
         say("ok.");
         nextIdle = 0; // set on the next frame
       };
+      c.on("ring", () => {
+        say(RUNG[rings++ % RUNG.length]);
+        nextIdle = 0;
+      });
       c.on("stop", rest);
       c.on("ended", rest);
     },
@@ -66,12 +73,12 @@ export function display(): SceneModule {
         say(IDLE[++idleIndex % IDLE.length]);
       }
       pop = Math.max(0, pop - dt * 3);
-      material.color.setScalar(1 + pop * 0.5); // a brief flash on each new line
+      material.color.setScalar(1.0 + pop * 0.6); // a brief flash on each new line
     },
     input(e) {
       if (e.type !== "click") return;
-      ctx.emit("show", { kind: "venture", index: VENTURE });
       say(POKED[pokes++ % POKED.length]);
+      nextIdle = 0;
     },
     stop() {
       texture.dispose();

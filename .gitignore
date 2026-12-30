@@ -5,3 +5,4 @@ dist/
 *.log
 blender/out/
 __pycache__/
+.pwenv

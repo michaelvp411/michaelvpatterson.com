@@ -1,30 +1,43 @@
-// The pile of Joybeam boxes on the floor. Clicking it shows the venture.
-import { Mesh, type MeshBasicMaterial } from "three";
+// The cartons on the floor, one per venture, in the order of content.ventures:
+// the pile of Joybeam boxes, and a sealed carton whose contents are still to come.
+import type { MeshBasicMaterial } from "three";
+import { materialsOf } from "../items.ts";
 import type { Ctx, SceneModule } from "../types.ts";
 
-const VENTURE = 0; // content.ventures[0] is Joybeam
+const MESHES = ["boxes", "todo"]; // content.ventures[0], content.ventures[1]
 
 export function boxes(): SceneModule {
   let ctx: Ctx;
-  let material: MeshBasicMaterial;
-  let glow = 1;
-  let target = 1;
+  const piles: { name: string; materials: MeshBasicMaterial[]; glow: number; target: number }[] = [];
 
   return {
     mount(c) {
       ctx = c;
-      const mesh = c.root.getObjectByName("boxes") as Mesh;
-      material = mesh.material as MeshBasicMaterial;
-      c.pick(mesh, c.content.ventures[VENTURE].name);
+      MESHES.forEach((name, i) => {
+        const object = c.root.getObjectByName(name);
+        const venture = c.content.ventures[i];
+        if (!object || !venture) return;
+        // only the baked surfaces brighten; the lettering stays as it is
+        piles[i] = { name, materials: materialsOf<MeshBasicMaterial>(object).filter((m) => m.map), glow: 1, target: 1 };
+        c.pick(object, venture.name);
+      });
     },
     frame(_t, dt) {
-      glow += (target - glow) * Math.min(1, dt * 10);
-      material.color.setScalar(glow); // above 1 lifts the baked light a little
+      for (const p of piles) {
+        if (!p) continue;
+        p.glow += (p.target - p.glow) * Math.min(1, dt * 10);
+        for (const m of p.materials) m.color.setScalar(p.glow); // above 1 lifts the baked light a little
+      }
     },
     input(e) {
-      if (e.type === "hover") target = 1.35;
-      else if (e.type === "leave") target = 1;
-      else ctx.emit("show", { kind: "venture", index: VENTURE });
+      let o: typeof e.object | null = e.object;
+      let index = -1;
+      for (; o && index < 0; o = o.parent) index = MESHES.indexOf(o.name);
+      const p = piles[index];
+      if (!p) return;
+      if (e.type === "hover") p.target = 1.35;
+      else if (e.type === "leave") p.target = 1;
+      else ctx.emit("show", { kind: "venture", index });
     },
     stop() {},
   };

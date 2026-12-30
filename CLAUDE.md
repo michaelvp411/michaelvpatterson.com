@@ -32,6 +32,7 @@ Personal site for Michael Patterson. Concept, scope and open questions are in `P
 - Vite, TypeScript and plain Three.js. Justify any other dependency to Michael before adding it.
 - Budgets: plain page under 200 KB. 3D scene under 8 MB before it is interactive. 60 fps on a normal laptop.
 - Each 3D object is its own module with `mount`, `frame`, `input` and `stop` hooks.
+- three.js add-ons that ship inside the `three` package (GLTFLoader, EffectComposer, UnrealBloomPass) are not new dependencies.
 - The plain site must work with JavaScript off. The 3D scene is an enhancement on top of it.
 - Respect `prefers-reduced-motion`. Sound is off by default.
 
@@ -43,24 +44,30 @@ Personal site for Michael Patterson. Concept, scope and open questions are in `P
 ## Commands
 
 - `npm run dev` / `npm run build` / `npm run preview`: the site. `preview` serves `dist/` on port 4173.
+- Browser checks need a Chromium and two libraries that are not installed system-wide here. `. ./.pwenv` sets them up for the current shell (the file is local and not committed).
 - `node scripts/shots.mjs`: plain-page screenshots at desktop and phone sizes into `.shots/`.
-- `node scripts/scene-shots.mjs`: the full check. Drives the 3D booth by mouse, keyboard and touch, confirms phones, reduced motion and `?plain` get the plain page, and exits non-zero on any failure. Run it before saying anything is done.
+- `node scripts/scene-shots.mjs`: the full check. Drives the 3D booth by mouse, keyboard and touch, goes back to the aisle and in again, switches to the text version and back, confirms phones, reduced motion and `?plain` get the plain page, and exits non-zero on any failure. Run it before saying anything is done.
+- `node scripts/look.mjs [url] [labels]`: one screenshot per camera stop, for looking at the picture. Add `?fx` to the URL to keep the bloom on in the test browser, which otherwise drops it for being slow.
+- `node scripts/poster.mjs`: screenshots the live booth from the aisle into `public/scene/poster-wide.jpg`, so the opening still matches the scene it fades into.
 - Blender runs from WSL as the Windows program. Pass scripts as Windows paths: `blender.exe -b --factory-startup -P "$(wslpath -w blender/bake.py)"`.
-  - `blender/booth.py`: builds the scene and renders the stills into `blender/out/`.
-  - `blender/bake.py`: bakes lighting into three textures and writes `public/scene/booth.glb`. Add `-- --quick` for a fast test.
+  - `blender/booth.py`: builds the scene and renders stills into `blender/out/` (`-- wide home screen badges boxes counter`).
+  - `blender/bake.py`: bakes lighting into seven textures, writes `public/scene/booth.glb` and `src/scene/anchors.json`. About three minutes with `-- --quick` (half-size textures, for trying things), much longer without.
   - `blender/clip.py`: cuts the talk clip for the booth screen into `public/media/talk-clip.mp4`.
-  - `blender/poster.py`: turns a rendered still into a web JPEG (`poster-wide.jpg` from the wide still, `booth-960.jpg` from the close one).
-- After changing `blender/booth.py`: re-render the stills, re-run `bake.py`, re-make both JPEGs, then build and run the full check.
+  - `blender/poster.py`: turns a rendered still into a web JPEG (`booth-960.jpg`, the plain page's picture, from the `home` still).
+- After changing `blender/booth.py`: re-run `bake.py`, build, run `poster.mjs`, build again, run the full check. Re-render the `home` still and `booth-960.jpg` if the booth looks different.
 
 ## How the 3D fits together
 
-- `src/boot.ts` decides who gets 3D: WebGL 2, a window at least 900 px wide, no reduced-motion preference, no data saver. Everyone else gets the plain page with nothing extra downloaded. `?plain` and `?booth` switch by hand.
-- The booth is unlit in the browser. All light is baked into the textures in Blender with the same AgX look as the stills. Lettering is real geometry in a flat colour.
-- One mesh per group in the GLB: `static`, `badge_0` to `badge_4` (same order as `content.jobs`), `boxes`, `floor`, and two bare rectangles the page draws on, `booth_screen` and `joy_screen`.
-- One module per object in `src/scene/objects/`: `screen`, `badges`, `boxes`, `display`. They talk through events (`show`, `stop`, `ended`, `sound`) and never import each other. `src/scene/items.ts` describes each pickable item once, for both the booth screen and the HTML panel.
-- Every pickable object also has a real button in the HUD list, which is how keyboard and screen-reader users reach it. Add a button whenever you add a pickable.
-- `?fps` shows a frame counter in the corner.
-- Cameras in `src/scene/main.ts` (`SHOTS`) must match `CAMS` in `blender/booth.py`, and the poster image must be re-rendered if either changes.
+- `src/boot.ts` decides who gets 3D: WebGL 2, a window at least 900 px wide, no reduced-motion preference, no data saver. Everyone else gets the plain page with nothing extra downloaded. `?plain` forces the plain page for that one load.
+- Nothing is stored between visits: no cookie, no localStorage. An earlier version remembered "plain" and people got stuck in it. The booth has a "Text version" button and the text version has a "Back to the booth" button; both are instant.
+- With 3D, the booth fills the window (`.stage`, fixed) and the plain page underneath is hidden. On top of the picture there is only: one line and two buttons in the aisle, a back button, sound and text-version buttons, and a caption for the picked item. Keep it that way; Michael's note on the first version was "too much like a web page".
+- Three levels: `aisle` (title card), `booth` (look around, pick things), `focus` (the camera has gone to one item, caption up). Escape, the back button, the wheel and a click on nothing all step back one level. `stage.dataset.shot` is the level once the camera has arrived, `moving` before.
+- The booth is unlit in the browser. All light is baked into the textures in Blender with the same AgX look as the stills. Lettering is real geometry in a flat colour (`flat_*` materials; `glow_*` ones are the lit sign and are drawn brighter than white so they bloom).
+- One mesh per group in the GLB: `static`, `truss`, `props`, `bell`, `badge_0` to `badge_4` (same order as `content.jobs`), `boxes`, `todo`, `floor`, `floor_far`, `hall`, `hallprops`, and bare rectangles the page draws on: `booth_screen`, `joy_screen`, `badge_face_0` to `badge_face_4`. A group with lettering loads as a group of meshes, so use `materialsOf()` from `items.ts`, never `mesh.material`.
+- `src/scene/anchors.json` is written by `bake.py`: camera stops (`CAMS` in `booth.py`), where the screens and badges are, where the lights are. The page reads positions from it and hard-codes none.
+- One module per object in `src/scene/objects/`: `screen`, `badges`, `boxes` (both cartons), `cards`, `bell`, `display`, and `air` (light beams and dust; nothing to pick). They talk through events (`show`, `stop`, `ended`, `sound`, `ring`) and never import each other. `src/scene/items.ts` describes each item once, for the caption and the booth screen.
+- Every pickable gets a real button placed over it (`.spot`). It is a small pulsing dot until the visitor has picked something, and it is how keyboard and screen-reader users reach the object. `ctx.pick()` makes it; add nothing by hand.
+- Bloom (`UnrealBloomPass`) turns itself off after three seconds under 40 fps. `?fx` keeps it on, `?nofx` starts without it, `?fps` shows a frame counter.
 
 ## Hosting
 

@@ -7,12 +7,18 @@ hold the light, with the same AgX look as the stills, so Three.js just shows
 them. Lettering is exported as flat-coloured geometry so it stays sharp.
 
 One mesh per group (see GROUP in booth.py):
-    static     the booth, counter and props         atlas A
-    badge_N    one badge per past job                atlas A
-    boxes      the Joybeam boxes                     atlas B
-    floor      a patch of hall floor under the pool  atlas C
-    booth_screen, joy_screen   plain rectangles; the page draws on them
+    static                 walls, platform, counter, stool        atlas A
+    truss                  the rig and its lights                 atlas T
+    props, bell, badge_N   what is on the counter and the rail    atlas P
+    boxes, todo            the Joybeam boxes, the sealed carton   atlas B
+    floor                  the hall floor near the booth          atlas C
+    floor_far              the floor further out                  atlas F
+    hall, hallprops        neighbours, cases, signs               atlas D
+    booth_screen, joy_screen, badge_face_N   bare rectangles; the page draws on them
+
+Also writes src/scene/anchors.json: where the page's cameras, lights and screens go.
 """
+import json
 import math
 import os
 import sys
@@ -31,7 +37,9 @@ GLB = os.path.join(ROOT, "public", "scene", "booth.glb")
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 QUICK = "--quick" in args
 SAMPLES = int(args[args.index("--samples") + 1]) if "--samples" in args else (48 if QUICK else 384)
-SIZE = {"A": 2048 if QUICK else 4096, "B": 1024 if QUICK else 2048, "C": 1024 if QUICK else 2048}
+FULL = {"A": 4096, "T": 1024, "P": 2048, "B": 2048, "C": 2048, "F": 1024, "D": 2048}
+SIZE = {k: v // 2 if QUICK else v for k, v in FULL.items()}
+ANCHOR_FILE = os.path.join(ROOT, "src", "scene", "anchors.json")
 
 
 def log(*a):
@@ -52,25 +60,33 @@ def prepare():
 
     # No haze and no sky for the bake: the floor must fall to true black at the patch edge.
     for o in list(scene.objects):
-        if o.name.startswith("haze") or o.name == "floor":
+        if o.get("group") == "still":
             bpy.data.objects.remove(o, do_unlink=True)
     scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.0
-    booth.GROUP[0] = "floor"
     floor_mat = bpy.data.materials["floor"]
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -2, 0))
-    patch = bpy.context.object
-    patch.name = "floor_patch"
-    patch.scale = (30, 30, 1)
-    bpy.ops.object.transform_apply(scale=True)
-    patch.data.materials.append(floor_mat)
-    patch["group"] = "floor"
+
+    def slab(name, x0, y0, x1, y1, group):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)], [], [(0, 1, 2, 3)])
+        me.materials.append(floor_mat)
+        o = bpy.data.objects.new(name, me)
+        scene.collection.objects.link(o)
+        o["group"] = group
+
+    # near floor: sharp shadows; far floor: a ring around it, coarser
+    cx, cy, n, f = 0.0, -2.5, 7.0, 24.0
+    slab("floor_near", cx - n, cy - n, cx + n, cy + n, "floor")
+    slab("floor_far_s", cx - f, cy - f, cx + f, cy - n, "floor_far")
+    slab("floor_far_n", cx - f, cy + n, cx + f, cy + f, "floor_far")
+    slab("floor_far_w", cx - f, cy - n, cx - n, cy + n, "floor_far")
+    slab("floor_far_e", cx + n, cy - n, cx + f, cy + n, "floor_far")
 
     # Real meshes everywhere: text becomes geometry, modifiers and parents are applied.
     for o in scene.objects:
         if o.type == "FONT":
             o.data.resolution_u = 3
             o["is_text"] = True
-    meshes = [o for o in scene.objects if o.type in {"MESH", "FONT"}]
+    meshes = [o for o in scene.objects if o.type in {"MESH", "FONT", "CURVE"}]
     select(meshes)
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     bpy.ops.object.convert(target="MESH")
@@ -206,12 +222,17 @@ def main():
         return [o for o in scene.objects if o.type == "MESH" and str(o.get("group", "")).startswith(prefix)]
 
     solid = lambda objs: [o for o in objs if not o.get("is_text")]
+    exact = lambda name: [o for o in group(name) if o["group"] == name]
     atlases = {
-        "A": solid(group("static") + group("badge_")),
-        "B": solid(group("boxes")),
-        "C": solid(group("floor")),
+        "A": solid(exact("static")),
+        "T": solid(exact("truss")),
+        "P": solid(exact("props") + exact("bell") + group("badge_")),
+        "B": solid(exact("boxes") + exact("todo")),
+        "C": solid(exact("floor")),
+        "F": solid(exact("floor_far")),
+        "D": solid(exact("hall") + exact("hallprops")),
     }
-    ink = flat("ink_flat", (0.02, 0.016, 0.012))
+    inks = {}
     for a, objs in atlases.items():
         gids = {g: i for i, g in enumerate(sorted({o["group"] for o in objs}))}
         joined, path = bake(a, objs, gids)
@@ -226,11 +247,15 @@ def main():
     # Lettering gets a flat colour.
     for o in scene.objects:
         if o.type == "MESH" and o.get("is_text"):
+            color = tuple(round(c, 3) for c in o["flat"])
+            key = ("glow_" if o.get("glow") else "flat_") + "_".join(str(c) for c in color)
+            if key not in inks:
+                inks[key] = flat(key, color)
             o.data.materials.clear()
-            o.data.materials.append(ink)
+            o.data.materials.append(inks[key])
 
     # One mesh per group.
-    names = sorted({o["group"] for o in scene.objects if o.type == "MESH" and o.get("group") not in (None, "hall", "screen_glow", "joy_glow")})
+    names = sorted({o["group"] for o in scene.objects if o.type == "MESH" and o.get("group") not in (None, "screen_glow", "joy_glow")})
     exported = []
     for g in names:
         objs = [o for o in scene.objects if o.type == "MESH" and o.get("group") == g]
@@ -240,39 +265,49 @@ def main():
             bpy.ops.object.join()
         o = bpy.context.view_layer.objects.active
         o.name = o.data.name = g
-        if g.startswith("badge_"):  # pivot at the peg, so it can swing
-            bpy.ops.object.origin_set(type="ORIGIN_GEOMETRY", center="BOUNDS")
-            top = max((o.matrix_world @ v.co).z for v in o.data.vertices)
-            scene.cursor.location = (o.location.x, o.location.y, top)
+        if g.startswith("badge_"):  # pivot at the hook, so it can swing
+            scene.cursor.location = booth.ANCHORS["badges"][int(g[6:])]["peg"]
             bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
         exported.append(o)
 
-    # The screen is a bare rectangle with 0-1 UVs; the page draws on it.
-    x0, x1, z0, z1, y = 0.72 - 0.61, 0.72 + 0.61, 1.35 - 0.35, 1.35 + 0.35, 1.416
-    me = bpy.data.meshes.new("booth_screen")
-    me.from_pydata([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], [], [(0, 1, 2, 3)])
-    layer = me.uv_layers.new()
-    for loop, co in zip(layer.data, [(0, 0), (1, 0), (1, 1), (0, 1)]):
-        loop.uv = co
-    me.materials.append(flat("screen_flat", (0.02, 0.05, 0.2)))
-    screen = bpy.data.objects.new("booth_screen", me)
-    scene.collection.objects.link(screen)
-    exported.append(screen)
+    # Bare rectangles with 0-1 UVs; the page draws on them.
+    V = booth.Vector
 
-    # Same for the face of the Joybeam display on the counter (position from booth.py).
-    a, hw = 0.45, 0.0675
-    cx, cy, cz = 0.42 - math.sin(a) * 0.064, -0.98 - math.cos(a) * 0.064, 1.035 + 0.085
-    rx, ry = math.cos(a) * hw, -math.sin(a) * hw  # the face's "right", seen from in front
-    me = bpy.data.meshes.new("joy_screen")
-    me.from_pydata([(cx - rx, cy - ry, cz - hw), (cx + rx, cy + ry, cz - hw),
-                    (cx + rx, cy + ry, cz + hw), (cx - rx, cy - ry, cz + hw)], [], [(0, 1, 2, 3)])
-    layer = me.uv_layers.new()
-    for loop, co in zip(layer.data, [(0, 0), (1, 0), (1, 1), (0, 1)]):
-        loop.uv = co
-    me.materials.append(flat("joy_flat", (1.0, 0.5, 0.05)))
-    joy = bpy.data.objects.new("joy_screen", me)
-    scene.collection.objects.link(joy)
-    exported.append(joy)
+    def canvas(name, an, color):
+        c, r, u = V(an["center"]), V(an["right"]) * an["hw"], V(an["up"]) * an["hh"]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([tuple(c - r - u), tuple(c + r - u), tuple(c + r + u), tuple(c - r + u)], [], [(0, 1, 2, 3)])
+        layer = me.uv_layers.new()
+        for loop, co in zip(layer.data, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+            loop.uv = co
+        me.materials.append(flat(name + "_flat", color))
+        o = bpy.data.objects.new(name, me)
+        scene.collection.objects.link(o)
+        exported.append(o)
+
+    A = booth.ANCHORS
+    canvas("booth_screen", A["screen"], (0.02, 0.05, 0.2))
+    canvas("joy_screen", A["joy"], (1.0, 0.5, 0.05))
+    for i, an in enumerate(A["badges"]):
+        canvas(f"badge_face_{i}", an, (0.8, 0.78, 0.72))
+
+    # Positions for the page, in three.js axes: Blender (x, y, z) is three (x, z, -y).
+    def three(v):
+        return [round(v[0], 4), round(v[2], 4), round(-v[1], 4)]
+
+    def conv(x):
+        if isinstance(x, dict):
+            return {k: (three(v) if k in ("center", "peg", "pos", "target", "right", "up", "cam", "look") else conv(v)) for k, v in x.items()}
+        if isinstance(x, (list, tuple)):
+            return [conv(v) if isinstance(v, (dict, list, tuple)) else round(v, 4) for v in x]
+        return x
+
+    data = conv({k: v for k, v in A.items()})
+    data["shots"] = {k: conv(v) for k, v in booth.CAMS.items()}
+    with open(ANCHOR_FILE, "w") as fh:
+        json.dump(data, fh, indent=1)
+        fh.write("\n")
+    log("anchors written")
 
     select(exported)
     bpy.ops.export_scene.gltf(

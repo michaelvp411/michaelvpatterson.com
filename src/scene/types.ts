@@ -2,16 +2,46 @@ import type { Object3D, PerspectiveCamera, Scene } from "three";
 import type { Content } from "../content.ts";
 
 /** Something on the booth a visitor can pick. Indexes point into content.jobs and content.ventures. */
-export type Item = { kind: "talk" } | { kind: "job"; index: number } | { kind: "venture"; index: number };
+export type Item =
+  | { kind: "talk" }
+  | { kind: "job"; index: number }
+  | { kind: "venture"; index: number }
+  | { kind: "contact" };
 
 export interface SceneEvents {
-  /** An item was picked: the screen shows it and the panel describes it. */
+  /** An item was picked: the camera goes to it and the caption describes it. */
   show: Item;
-  /** Put the screen back to its idle card and close the panel. */
+  /** Step back from the item to the whole booth. */
   stop: undefined;
   /** The screen went back to idle by itself (a clip ended). */
   ended: undefined;
   sound: { on: boolean };
+  /** Someone rang the bell. */
+  ring: undefined;
+}
+
+/** A rectangle in the scene, as bake.py wrote it. */
+export interface Rect {
+  center: number[];
+  right: number[];
+  up: number[];
+  hw: number;
+  hh: number;
+}
+
+export interface Anchors {
+  badges: (Rect & { peg: number[] })[];
+  lights: { pos: number[]; target: number[]; angle: number; color: number[]; house?: boolean }[];
+  exits: { center: number[] }[];
+  lanyards: number[][];
+  screen: Rect;
+  joy: Rect;
+  counter: { center: number[] };
+  cards: { center: number[] };
+  bell: { center: number[] };
+  boxes: { center: number[] };
+  todo: { center: number[] };
+  shots: Record<string, { cam: number[]; look: number[]; lens: number }>;
 }
 
 export interface Ctx {
@@ -20,6 +50,7 @@ export interface Ctx {
   /** The loaded booth. Find parts with root.getObjectByName(). */
   root: Object3D;
   content: Content;
+  anchors: Anchors;
   /** Register an object as hoverable and clickable. The module that registers it receives its input. */
   pick(object: Object3D, label: string): void;
   on<K extends keyof SceneEvents>(event: K, fn: (data: SceneEvents[K]) => void): void;
