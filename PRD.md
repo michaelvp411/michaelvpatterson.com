@@ -29,7 +29,7 @@ A trade show floor after closing time: a dark, open hall with one demo booth sti
 | Badges on a hook | Past jobs | Core |
 | Joybeam devices (the real case, in three colours: one on the counter, two on the boxes) | Joybeam. Screens shuffle Joybeam's own meme clips; the counter one also reacts to what the visitor does. Goal: turn on the mic and it reacts like joybeam.ai | Core |
 | Joybeam boxes on the floor | Joybeam | Core |
-| Sealed carton beside them | The trading bot: a visible TODO | Core |
+| Taped carton beside them | The trading bot: a visible TODO. Picking it opens the flaps onto a note, "shhhh top secret" (Michael, 2026-12-30) | Core |
 | Card holder on the counter | The one action: connect on socials | Core |
 | Lit name sign and light box | Name, one-line description, the lede | Core |
 | Service bell | Nothing. Nobody comes | Delight |
@@ -83,6 +83,7 @@ Awards that may be shown: SE of the Year 2025 (Coder), President's Club (Okta), 
 - 2026-12-29: phones get the 3D booth too. The generic display cube is replaced by the real Joybeam case from Michael's print file, and the screens shuffle his GIFs. Mic-driven memes are the goal but need work on joybeam.ai first (no guest access exists there today).
 - 2026-12-29: no stage and no lit hall. The booth stands alone in darkness; the opening shot is wide from the aisle and the camera zooms in to the booth.
 - 2026-12-29: the cardboard swag stack is replaced by Joybeam mailer boxes, textured from the packaging dielines Michael supplied in `media/`.
+- 2026-12-30: the boxes are the real size, 25 x 17 x 9 cm, from the dimensions sheet Michael added to `media/Joybeam/`. The trading bot carton opens; the note inside says "shhhh top secret".
 - Trading bot is filler for now. No other ventures are listed yet.
 - No talk view count.
 - The MP4s are clips of the talk.

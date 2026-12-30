@@ -255,13 +255,15 @@ def quad(name, verts, uv, material, parent=None):
 
 
 # Joybeam mailer box, from the packaging dielines in media/: black outside with the logo on
-# the lid, the colourful artwork inside. UV rectangles are (u0, v0, u1, v1).
-BOX_W, BOX_D, BOX_H = 0.42, 0.42, 0.13
-UV_LID = (0.2685, 0.5525, 0.7161, 0.8891)
-UV_FRONT = (0.2685, 0.4490, 0.7161, 0.5525)
-UV_SIDE = (0.2797, 0.1611, 0.6993, 0.2582)
-UV_BASE = (0.2685, 0.2201, 0.7161, 0.4945)
-UV_LOGO_LID = (0.2778, 0.4971, 0.7236, 0.8267)  # on the black dieline
+# the lid, the colourful artwork inside. The real box is 25 x 17 x 9 cm (media/Joybeam/jb box
+# dimensions.avif), a little bigger all round than the 22 x 14 x 6 cm device. UV rectangles are
+# (u0, v0, u1, v1), each cut to the shape of the face it goes on.
+BOX_W, BOX_D, BOX_H = 0.25, 0.17, 0.09
+UV_LID = (0.2685, 0.5700, 0.7161, 0.8006)
+UV_FRONT = (0.2685, 0.4305, 0.7161, 0.5525)
+UV_SIDE = (0.3670, 0.1611, 0.6120, 0.2582)
+UV_BASE = (0.2685, 0.2420, 0.7161, 0.4726)
+UV_LOGO_LID = (0.2778, 0.5489, 0.7236, 0.7750)  # on the black dieline
 UV_BLACK = (0.05, 0.05, 0.1, 0.1)  # a plain patch of the black dieline
 
 
@@ -594,9 +596,9 @@ def build():
     joybeam_device(0, (0.62, -1.0, top_z), 0.4, M["jb_yellow"], M)
     cable("joy_cable", [(0.66, -0.94, top_z + 0.03), (0.7, -0.8, top_z + 0.008),
                         (0.82, -0.7, top_z + 0.006), (0.87, -0.64, top_z - 0.2)], 0.004, M["rubber"])
-    joybeam_device(1, (-1.29, -0.27, PZ + 0.001 + 5 * (BOX_H + 0.001)), 0.25, M["jb_orange"], M)
-    PURPLE_AT = (-0.02, -0.62)  # on its own two boxes, built with the others below
-    joybeam_device(2, (*PURPLE_AT, PZ + 0.001 + 2 * (BOX_H + 0.001)), 0.2, M["jb_purple"], M)
+    joybeam_device(1, (-1.3, -0.25, PZ + 0.001 + 5 * (BOX_H + 0.001)), 0.25, M["jb_orange"], M)
+    PURPLE_AT = (-0.02, -0.62)  # on its own three boxes, built with the others below
+    joybeam_device(2, (*PURPLE_AT, PZ + 0.001 + 3 * (BOX_H + 0.001)), 0.2, M["jb_purple"], M)
 
     GROUP[0] = "props"
     # tent card
@@ -666,16 +668,28 @@ def build():
     jb = {"art": imgmat("joybeam_box_art", os.path.join(media, "15bf66013356b65f44ca9ce3856956d5.jpg"), rough=0.45),
           "black": imgmat("joybeam_box_black", os.path.join(media, "1ab359bca03828aa964c6d0157e4a11b.jpg"), rough=0.5)}
     fz = PZ + 0.001
-    for i, rz in enumerate((0.12, -0.2, 0.33, 0.05, -0.28)):
-        mailer(f"jb_stack{i}", (-1.3 + 0.012 * (i % 3), -0.25, fz + i * (BOX_H + 0.001)), (0, 0, rz), jb)
-    mailer("jb_stack_b0", (-0.72, -0.42, fz), (0, 0, -0.4), jb)
-    mailer("jb_stack_b1", (-0.72, -0.42, fz + BOX_H + 0.001), (0, 0, -0.15), jb, lid_open=96)
-    mailer("jb_stack_c0", (*PURPLE_AT, fz), (0, 0, 0.3), jb)
-    mailer("jb_stack_c1", (*PURPLE_AT, fz + BOX_H + 0.001), (0, 0, 0.12), jb)
-    lean = math.radians(66)
-    mailer("jb_propped", (-1.18, -0.92, fz + BOX_D / 2 * math.sin(lean)), (lean, 0, -0.5), jb)
+    step = BOX_H + 0.001
+
+    def stack(tag_, x, y, turns, open_top=None):
+        for i, rz in enumerate(turns):
+            last = i == len(turns) - 1
+            mailer(f"jb_{tag_}{i}", (x, y, fz + i * step), (0, 0, rz), jb, lid_open=open_top if last else None)
+
+    stack("a", -1.3, -0.25, (0.12, -0.2, 0.33, 0.05, -0.25))  # the orange device stands on this one
+    stack("a2", -0.98, -0.2, (-0.1, 0.22, -0.3))
+    stack("b", -0.7, -0.5, (-0.4, -0.15, -0.3), open_top=96)
+    stack("c", *PURPLE_AT, (0.3, 0.12, -0.2))  # and the purple one on this
+    # one leant against another to show its lid
+    lean, prz, px, py = math.radians(66), -0.5, -1.18, -0.92
+    d = BOX_D / 2
+    mailer("jb_propped", (px, py, fz + d * math.sin(lean)), (lean, 0, prz), jb)
+    off = d - d * math.cos(lean) + BOX_H / math.tan(lean)
+    mailer("jb_prop", (px - math.sin(prz) * off, py + math.cos(prz) * off, fz), (0, 0, prz), jb)
     mailer("jb_open", (-0.42, -1.14, fz), (0, 0, 0.35), jb, lid_open=108)
-    ANCHORS["boxes"] = dict(center=(-1.14, -0.98, 0.27))  # on the propped-up box: where the marker and the click go
+    mailer("jb_loose", (-0.78, -0.98, fz), (0, 0, -0.9), jb)
+    yl = -BOX_H * math.sin(lean)  # the middle of the propped box's lid: where the marker and the click go
+    ANCHORS["boxes"] = dict(center=(px - yl * math.sin(prz), py + yl * math.cos(prz),
+                                    fz + d * math.sin(lean) + BOX_H * math.cos(lean)))
 
     # a shipping carton they came in, flaps open, more inside
     def carton(name, loc, size, rz, material, open_=True):
@@ -693,13 +707,30 @@ def build():
         return o
 
     carton("jb_carton", (-1.75, 0.45, fz), (0.5, 0.46, 0.34), 0.25, M["card"])
-    mailer("jb_in_carton", (-1.75, 0.45, fz + 0.22), (0.12, 0, 0.25), jb)
+    for sign, tip in ((-1, 0.0), (1, 0.1)):  # the top layer, just proud of the rim
+        mailer("jb_in_carton", (-1.75 + sign * 0.126, 0.45 + sign * 0.032, fz + 0.265), (tip, 0, 0.25 + math.pi / 2), jb)
 
-    # ----- the other venture: a sealed carton, contents to be announced -----
+    # ----- the other venture: a taped carton. The page opens its flaps; there is a note inside. -----
     GROUP[0] = "todo"
     qx, qy, qr = -1.72, -0.62, -0.35
-    carton("todo_carton", (qx, qy, fz), (0.44, 0.36, 0.32), qr, M["card"], open_=False)
+    qw, qd, qh, qt = 0.44, 0.36, 0.32, 0.005  # qt: the thickness of the card
     c, s = math.cos(qr), math.sin(qr)
+    at = lambda x, y, z=0.0: (qx + c * x - s * y, qy + s * x + c * y, fz + z)  # carton coordinates to the scene's
+    R = (0, 0, qr)
+    box("todo_floor", (qw, qd, qt), at(0, 0, qt / 2), M["card"], rot=R, bevel=0)
+    for sg in (-1, 1):
+        box("todo_wall", (qw, qt, qh), at(0, sg * (qd - qt) / 2, qh / 2), M["card"], rot=R, bevel=0)
+        box("todo_wall", (qt, qd - 2 * qt, qh), at(sg * (qw - qt) / 2, 0, qh / 2), M["card"], rot=R, bevel=0)
+        box("todo_tape", (0.001, 0.05, 0.09), at(sg * (qw / 2 + 0.0005), 0, qh - 0.045), M["tape"], rot=R, bevel=0)
+    fill_z = qh - 0.11  # packing up to here, the note lying on it
+    box("todo_fill", (qw - 2 * qt, qd - 2 * qt, 0.01), at(0, 0, fill_z), M["card"], rot=R, bevel=0)
+    tilt, nrz = math.radians(14), qr + 0.1
+    nrot = Matrix.Rotation(nrz, 3, "Z") @ Matrix.Rotation(tilt, 3, "X")
+    nc = Vector(at(0.01, 0, fill_z + 0.03))
+    box("todo_note", (0.24, 0.15, 0.001), tuple(nc), M["paper"], rot=(tilt, 0, nrz), bevel=0)
+    on = lambda u, v: tuple(nc + nrot @ Vector((u, v, 0.0012)))
+    text("todo_note_a", "shhhh", 0.05, on(0, 0.008), M["ink"], rot=(tilt, 0, nrz))
+    text("todo_note_b", "top secret", 0.03, on(0, -0.042), M["ink"], rot=(tilt, 0, nrz))
     # the label, on the face towards the aisle
     fx, fy = qx + s * 0.181, qy - c * 0.181
     box("todo_label", (0.26, 0.002, 0.15), (fx, fy, fz + 0.17), M["paper"], rot=(0, 0, qr), bevel=0)
@@ -707,7 +738,17 @@ def build():
     text("todo_text", "TRADING BOT", 0.03, (lx, ly, fz + 0.19), M["ink"], rot=(math.radians(90), 0, qr))
     text("todo_text2", "CONTENTS: TO DO", 0.016, (lx, ly, fz + 0.15), M["ink"], rot=(math.radians(90), 0, qr))
     text("todo_text3", "THIS WAY UP", 0.011, (lx, ly, fz + 0.118), M["ink"], rot=(math.radians(90), 0, qr))
-    ANCHORS["todo"] = dict(center=(qx, qy, fz + 0.2))
+    # Two top flaps, each its own mesh so the page can swing it on its hinge. They are baked shut but let
+    # light through, so the inside is lit as it is when they are open.
+    flaps = []
+    for i, (sg, swing) in enumerate(((-1, 122), (1, 104))):
+        GROUP[0] = f"todo_flap_{i}"
+        parts = [box("todo_flap", (qw, qd / 2 - 0.001, qt), at(0, sg * qd / 4, qh + qt / 2), M["card"], rot=R, bevel=0),
+                 box("todo_flap_tape", (qw + 0.002, 0.025, 0.001), at(0, sg * 0.0125, qh + qt + 0.0005), M["tape"], rot=R, bevel=0)]
+        for o in parts:
+            o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
+        flaps.append(dict(peg=at(0, sg * qd / 2, qh), axis=(c, s, 0.0), open=-sg * math.radians(swing)))
+    ANCHORS["todo"] = dict(center=(qx, qy, fz + 0.2), note=dict(center=tuple(nc)), flaps=flaps)
 
     # ----- on the hall floor around the booth -----
     GROUP[0] = "hallprops"
@@ -837,7 +878,7 @@ CAMS = {
     # Close-ups the camera flies to.
     "screen": dict(cam=(0.78, -0.6, 1.42), look=(0.92, 1.4, 1.38), lens=25),
     "badges": dict(cam=(-1.0, -0.25, 1.55), look=(-1.12, 1.43, 1.5), lens=30),
-    "boxes": dict(cam=(-1.9, -2.7, 1.25), look=(-0.95, -0.55, 0.28), lens=30),
+    "boxes": dict(cam=(-1.55, -2.25, 0.95), look=(-0.98, -0.6, 0.22), lens=30),
     "counter": dict(cam=(0.5, -2.35, 1.5), look=(1.1, -1.0, 1.12), lens=32),
 }
 

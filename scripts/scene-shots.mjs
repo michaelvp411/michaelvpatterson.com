@@ -79,12 +79,14 @@ const open = async (context, path = "") => {
     const got = await title(page);
     check(`click: ${s.label}`, got === want && tip === s.label, got === want ? `tip says ${tip}` : `caption says ${got}, tip says ${tip}`);
     const shot = { "Okta": "3-badge", "Joybeam": "4-joybeam", "Joybeam, yellow": "4-device", "Joybeam, purple": "4-device-purple", "Trading bot": "5-todo", "Take a card": "6-cards" }[s.label.split(" \u00B7 ")[0]];
+    if (s.label === "Trading bot") await page.waitForTimeout(2500); // its flaps open once the camera is there
     if (shot) await page.screenshot({ path: `.shots/scene-${shot}.png` });
     if (s.label === "The talk") {
       await page.waitForTimeout(4000);
       await page.screenshot({ path: ".shots/scene-7-talk.png" });
     }
     if (s.label === "Trading bot") check("the missing venture shows a visible TODO", (await page.locator(".cap-todo").count()) === 1);
+    if (s.label === "Trading bot") check("the opened carton's note is in the caption", (await page.locator(".caption").textContent()).includes("shhhh top secret"));
     await page.keyboard.press("Escape");
     await at(page, "booth");
   }
@@ -232,6 +234,18 @@ const open = async (context, path = "") => {
     await page.tap(".hud-back");
     await at(page, "booth");
     check(`phone: Back returns to the "${names[i]}" stop`, (await page.getAttribute(".stage", "data-stop")) === String(i + 1));
+  }
+  {
+    // still at the Joybeam stop: the carton beside the boxes opens there too
+    const spot = (await pickables(page)).find((s) => s.label === "Trading bot");
+    check("phone: Trading bot is in view at the \"joybeam\" stop", spot.x > 10 && spot.x < 380 && spot.y > 70 && spot.y < 740, `${Math.round(spot.x)}, ${Math.round(spot.y)}`);
+    await page.touchscreen.tap(spot.x + 10, spot.y + 10);
+    await at(page, "focus");
+    await page.waitForTimeout(3000);
+    check("phone: a tap near Trading bot opens it", (await title(page)) === "Trading bot", `${await title(page)}`);
+    await page.screenshot({ path: ".shots/phone-3-todo.png" });
+    await page.tap(".hud-back");
+    await at(page, "booth");
   }
   check("no console errors (phone)", errors.length === 0, errors.join(" / "));
   await page.context().close();

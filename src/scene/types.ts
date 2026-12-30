@@ -40,7 +40,8 @@ export interface Anchors {
   cards: { center: number[] };
   bell: { center: number[] };
   boxes: { center: number[] };
-  todo: { center: number[] };
+  /** The taped carton: the note inside it, and the hinge each flap swings on (open is radians about axis). */
+  todo: { center: number[]; note: { center: number[] }; flaps: { peg: number[]; axis: number[]; open: number }[] };
   shots: Record<string, { cam: number[]; look: number[]; lens: number }>;
 }
 

@@ -10,7 +10,8 @@ One mesh per group (see GROUP in booth.py):
     static                 walls, platform, counter, stool        atlas A
     truss                  the rig and its lights                 atlas T
     props, bell, badge_N   what is on the counter and the rail    atlas P
-    boxes, todo            the Joybeam boxes, the sealed carton   atlas B
+    boxes, todo            the Joybeam boxes, the taped carton    atlas B
+    todo_flap_N            the carton's two flaps, which open     atlas L
     floor                  the hall floor near the booth          atlas C
     floor_far              the floor further out                  atlas F
     hall, hallprops        neighbours, cases, signs               atlas D
@@ -37,7 +38,7 @@ GLB = os.path.join(ROOT, "public", "scene", "booth.glb")
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 QUICK = "--quick" in args
 SAMPLES = int(args[args.index("--samples") + 1]) if "--samples" in args else (48 if QUICK else 384)
-FULL = {"A": 4096, "T": 1024, "P": 2048, "B": 2048, "C": 2048, "F": 1024, "D": 2048}
+FULL = {"A": 4096, "T": 1024, "P": 2048, "B": 2048, "L": 512, "C": 2048, "F": 1024, "D": 2048}
 SIZE = {k: v // 2 if QUICK else v for k, v in FULL.items()}
 ANCHOR_FILE = os.path.join(ROOT, "src", "scene", "anchors.json")
 
@@ -228,6 +229,7 @@ def main():
         "T": solid(exact("truss")),
         "P": solid(exact("props") + exact("bell") + group("badge_") + [o for o in group("joy_") if o["group"] != "joy_glow"]),
         "B": solid(exact("boxes") + exact("todo")),
+        "L": solid(group("todo_flap_")),  # the carton's flaps, apart from it so they cast no shadow into it
         "C": solid(exact("floor")),
         "F": solid(exact("floor_far")),
         "D": solid(exact("hall") + exact("hallprops")),
@@ -268,6 +270,9 @@ def main():
         if g.startswith("badge_"):  # pivot at the hook, so it can swing
             scene.cursor.location = booth.ANCHORS["badges"][int(g[6:])]["peg"]
             bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+        if g.startswith("todo_flap_"):  # and the carton's flaps at their hinges
+            scene.cursor.location = booth.ANCHORS["todo"]["flaps"][int(g[10:])]["peg"]
+            bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
         exported.append(o)
 
     # Bare rectangles with 0-1 UVs; the page draws on them.
@@ -298,7 +303,7 @@ def main():
 
     def conv(x):
         if isinstance(x, dict):
-            return {k: (three(v) if k in ("center", "peg", "pos", "target", "right", "up", "cam", "look") else conv(v)) for k, v in x.items()}
+            return {k: (three(v) if k in ("center", "peg", "pos", "target", "right", "up", "cam", "look", "axis") else conv(v)) for k, v in x.items()}
         if isinstance(x, (list, tuple)):
             return [conv(v) if isinstance(v, (dict, list, tuple)) else round(v, 4) for v in x]
         return x

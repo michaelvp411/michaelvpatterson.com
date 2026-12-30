@@ -13,6 +13,8 @@ export interface Card {
   clip?: string;
   /** Something still missing, shown as a visible TODO. */
   todo?: string;
+  /** What the note in the opened carton says. */
+  inside?: string;
 }
 
 export function describe(item: Item, c: Content): Card {
@@ -28,7 +30,7 @@ export function describe(item: Item, c: Content): Card {
     return { eyebrow: "Take a card", title: c.person.name, sub: c.person.tagline, lines: [], links: c.links };
   }
   const v = c.ventures[item.index];
-  return { eyebrow: v.status ?? "Venture", title: v.name, lines: v.summary ? [v.summary] : [], links: v.links, todo: v.todo };
+  return { eyebrow: v.status ?? "Venture", title: v.name, lines: v.summary ? [v.summary] : [], links: v.links, todo: v.todo, inside: v.inside };
 }
 
 export const sameItem = (a: Item, b: Item) =>

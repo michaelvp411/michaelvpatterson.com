@@ -26,6 +26,8 @@ export interface Venture {
   summary?: string;
   links: Link[];
   todo?: string;
+  /** What the booth shows when its carton is opened. */
+  inside?: string;
 }
 
 export const content = {
@@ -111,6 +113,7 @@ export const content = {
       name: "Trading bot",
       links: [],
       todo: "Name, description and link to come.",
+      inside: "shhhh top secret",
     },
   ] satisfies Venture[] as Venture[],
 

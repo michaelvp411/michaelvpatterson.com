@@ -67,8 +67,9 @@ function shotFor(item: Item): Pose {
     return { pos: look.clone().addScaledVector(normal, 0.5).add(new Vector3(0, 0.04, 0)), look, lens: 32 };
   }
   if (item.index === 0) return SHOTS.boxes;
-  const look = new Vector3().fromArray(anchors.todo.center);
-  return { pos: look.clone().add(new Vector3(-0.35, 0.75, 1.35)), look, lens: 32 };
+  // over the carton, looking down into it at the note
+  const look = new Vector3().fromArray(anchors.todo.note.center);
+  return { pos: look.clone().add(new Vector3(-0.1, 0.8, 0.72)), look, lens: 32 };
 }
 
 // On an upright phone the whole booth does not fit at a readable size, so the booth is seen from a row of
@@ -78,7 +79,7 @@ const STOPS: { name: string; pose: Pose }[] = [
   { name: "Badges", pose: { pos: new Vector3(-1.12, 1.6, 0.85), look: new Vector3(-1.12, 1.62, -1.43), lens: 30 } },
   { name: "The talk", pose: { pos: new Vector3(-0.15, 1.5, 1.45), look: new Vector3(0.95, 1.42, -1.4), lens: 30 } }, // from beside the counter, not over it
   { name: "Counter", pose: { pos: new Vector3(0.6, 1.6, 2.75), look: new Vector3(1.08, 1.18, 1.0), lens: 30 } },
-  { name: "Joybeam", pose: { pos: new Vector3(-1.75, 1.35, 2.9), look: new Vector3(-0.75, 0.42, 0.55), lens: 30 } },
+  { name: "Joybeam", pose: { pos: new Vector3(-1.45, 1.3, 3.0), look: new Vector3(-0.92, 0.3, 0.6), lens: 30 } },
 ];
 
 type Level = "aisle" | "booth" | "focus";
@@ -410,7 +411,7 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     hud.classList.add("is-picked");
     sound.tick();
     setLevel("focus");
-    narrowSubject = item.kind === "job" || (item.kind === "venture" && item.device !== undefined);
+    narrowSubject = item.kind === "job" || (item.kind === "venture" && (item.device !== undefined || item.index > 0)); // one device, or the carton
     go(shotFor(item), 1.5);
     const card = describe(item, content);
     const links = card.links
@@ -424,6 +425,7 @@ export async function start(stage: HTMLElement): Promise<Booth> {
 ${card.sub ? `<p class="cap-sub">${esc(card.sub)}</p>` : ""}
 ${card.lines.map((n) => `<p class="cap-line">${esc(n)}</p>`).join("")}
 ${card.todo ? `<p class="cap-todo"><strong>TODO</strong> ${esc(card.todo)}</p>` : ""}
+${card.inside ? `<p class="cap-now">In the box, a note: \u201C${esc(card.inside)}\u201D</p>` : ""}
 ${card.clip ? `<p class="cap-now">Playing on the screen${soundOn ? "" : ", muted. Turn the sound on to hear it"}.</p>` : ""}
 ${item.kind === "venture" && item.device !== undefined ? `<p class="cap-now">Tap the screen for the next meme.</p>` : ""}
 ${links ? `<ul class="cap-links">${links}</ul>` : ""}`;
