@@ -370,9 +370,8 @@ export async function start(stage: HTMLElement): Promise<Booth> {
   stops.querySelector(".stop-prev")!.addEventListener("click", () => setStop(stop - 1));
   stops.querySelector(".stop-next")!.addEventListener("click", () => setStop(stop + 1));
 
-  function enter(withSound = false) {
+  function enter() {
     if (level !== "aisle") return;
-    if (withSound) setSound(true);
     setLevel("booth");
     setStop(0, false);
     go(home(), 4.2, true);
@@ -388,8 +387,7 @@ export async function start(stage: HTMLElement): Promise<Booth> {
     if (level === "focus") ctx.emit("stop", undefined);
     else if (level === "booth") leave();
   }
-  intro.querySelector(".intro-enter")!.addEventListener("click", () => enter(false));
-  intro.querySelector(".intro-enter-sound")!.addEventListener("click", () => enter(true));
+  intro.querySelector(".intro-enter")!.addEventListener("click", () => enter());
   back.addEventListener("click", stepBack);
   addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !stage.hidden) stepBack();

@@ -487,7 +487,7 @@ def build():
         box("wall_post", (0.035, 0.07, WZ1 - WZ0), (x, 1.5, (WZ0 + WZ1) / 2), M["blackmetal"], bevel=0.004)
 
     # the name, in lit letters standing off the wall
-    text("name", "MICHAEL PATTERSON", 0.235, (-0.45, WALL_Y - 0.035, 2.2), M["letters"], extrude=0.012,
+    text("name", "MICHAEL V PATTERSON", 0.21, (-0.45, WALL_Y - 0.035, 2.2), M["letters"], extrude=0.012,
          flat=(1.0, 0.9, 0.74), spacing=1.04, glow=True)
     text("sub", "SALES ENGINEER  +  BUILDER", 0.078, (-0.45, WALL_Y - 0.025, 2.03), M["letters_sub"], extrude=0.006,
          flat=(1.0, 0.66, 0.26), spacing=1.25, glow=True)
@@ -872,9 +872,9 @@ def light():
 
 CAMS = {
     # The opening shot, from the cross-aisle: the booth alone in the dark.
-    "wide": dict(cam=(-2.6, -10.8, 1.6), look=(0.0, 0.2, 1.75), lens=30),
+    "wide": dict(cam=(-2.29, -9.48, 1.62), look=(0.0, 0.2, 1.75), lens=30),
     # Where the walk ends: everything on the booth can be read.
-    "home": dict(cam=(-2.3, -5.0, 1.6), look=(0.05, 0.2, 1.42), lens=27),
+    "home": dict(cam=(-2.02, -4.38, 1.58), look=(0.05, 0.2, 1.25), lens=27),
     # Close-ups the camera flies to.
     "screen": dict(cam=(0.78, -0.6, 1.42), look=(0.92, 1.4, 1.38), lens=25),
     "badges": dict(cam=(-1.0, -0.25, 1.55), look=(-1.12, 1.43, 1.5), lens=30),

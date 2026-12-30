@@ -40,7 +40,6 @@ if (wants3d()) {
   <div class="intro-go">
     <div class="intro-progress" role="progressbar" aria-label="Loading the booth"><i></i></div>
     <button type="button" class="intro-enter">Walk up to the booth</button>
-    <button type="button" class="intro-enter-sound">Walk up, with sound</button>
   </div>
 </div>
 <div class="hud" hidden>

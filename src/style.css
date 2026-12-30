@@ -127,10 +127,10 @@ footer.site p { margin: 0; padding-top: 1.5rem; border-top: 1px solid var(--line
 @keyframes rise { from { opacity: 0; transform: translateY(0.8rem); } }
 
 .stage button { font: inherit; cursor: pointer; }
-.intro-enter, .intro-enter-sound, .hud-back, .stage-corner button { padding: 0.6rem 1.1rem; font-size: 0.9375rem; border: 1px solid rgba(255, 180, 84, 0.45); border-radius: 2rem; background: rgba(8, 7, 6, 0.55); color: var(--lamp); font-weight: 600; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.intro-enter, .hud-back, .stage-corner button { padding: 0.6rem 1.1rem; font-size: 0.9375rem; border: 1px solid rgba(255, 180, 84, 0.45); border-radius: 2rem; background: rgba(8, 7, 6, 0.55); color: var(--lamp); font-weight: 600; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .intro-enter { background: var(--lamp); color: var(--lamp-ink); border-color: var(--lamp); }
 .intro-enter:hover { background: #ffc673; }
-.intro-enter-sound:hover, .hud-back:hover, .stage-corner button:hover { border-color: var(--lamp); }
+.hud-back:hover, .stage-corner button:hover { border-color: var(--lamp); }
 
 /* at the booth: almost nothing on top of the picture */
 .hud { position: absolute; inset: 0; pointer-events: none; }
